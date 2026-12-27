@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Skibi's Castle TD v6.02 - 2D Remake</title>
+<title>Skibi's Castle TD v6.02 - 2D Remake (v2)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   body {
@@ -20,6 +20,32 @@
     height: 100vh;
     cursor: crosshair;
   }
+  /* Minimap */
+  #minimapWrap {
+    position: fixed;
+    right: 14px;
+    bottom: 92px;
+    background: rgba(12, 16, 24, 0.92);
+    border: 1px solid #3c4d70;
+    border-radius: 8px;
+    padding: 6px;
+    z-index: 15;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+  }
+  #minimapLabel {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-bottom: 4px;
+    text-align: center;
+    letter-spacing: 0.04em;
+  }
+  #minimapCanvas {
+    display: block;
+    background: #090c12;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
   /* HUD */
   #topHud {
     position: fixed; top: 0; left: 0; right: 0;
@@ -30,7 +56,7 @@
     z-index: 10;
     font-size: 14px;
   }
-  #topHud .group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  #topHud .group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .pill {
     background: #1b2232;
     border: 1px solid #2f3b54;
@@ -83,7 +109,7 @@
   /* Overlays */
   .overlay {
     position: fixed; inset: 0;
-    background: rgba(7, 9, 14, 0.82);
+    background: rgba(7, 9, 14, 0.84);
     display: flex; align-items: center; justify-content: center;
     z-index: 30;
   }
@@ -130,10 +156,16 @@
 
 <canvas id="gameCanvas"></canvas>
 
-<!-- Topp-HUD (Ingen pausknapp) -->
+<!-- Minimap -->
+<div id="minimapWrap">
+  <div id="minimapLabel">MINIMAP (Klicka/Dra)</div>
+  <canvas id="minimapCanvas" width="180" height="140"></canvas>
+</div>
+
+<!-- Topp-HUD -->
 <div id="topHud">
   <div class="group">
-    <span class="pill gold" id="lblGold">Guld: 650</span>
+    <span class="pill gold" id="lblGold">Guld: 550</span>
     <span class="pill lives" id="lblLives">Liv: 30</span>
     <span class="pill wave" id="lblWave">Våg: 0 / 45</span>
     <span class="pill" id="lblBaseTier">Bas: Ej byggd</span>
@@ -150,7 +182,7 @@
   <div id="towerInfoRow">
     <span id="lblTowerInfo">Placera ut din Byggarbas (T1) för att låsa upp torn.</span>
     <div style="display:flex;align-items:center;gap:10px;">
-      <span style="font-size:12px;color:#94a3b8;">WASD / Dra högerklick = Panorera • Scroll = Zoom</span>
+      <span style="font-size:12px;color:#94a3b8;">Vänster/Höger-drag eller WASD = Panorera • Scroll = Zoom • Minimap</span>
       <button id="btnSell" class="danger hidden">Sälj (100%)</button>
     </div>
   </div>
@@ -160,14 +192,14 @@
 <!-- Startskärm -->
 <div id="startOverlay" class="overlay">
   <div class="panel">
-    <h1>SKIBI'S CASTLE TD v6.02 (2D Remake)</h1>
-    <p>3x längd på alla sektioner + utökade övre sidokorridorer. Alla monster (även flygande) följer de gröna waypoints. Komplett WC3 Damage vs. Armor-system och 3 torn per tier.</p>
+    <h1>SKIBI'S CASTLE TD v6.02 (2D Remake v2)</h1>
+    <p>Nedkortad och mer intensiv bana enligt din skiss! Övre mittkorridoren är borttagen och övriga armar är kompaktare. Tåligare WC3 Creeps (60 % lägre guldersättning), klickbar minimap och dra-för-att-panorera.</p>
 
     <div class="sectionLabel">1. Välj Svårighetsgrad</div>
     <div class="gridBtns" id="diffBtns">
-      <button data-diff="easy">Easy (800g, 40 liv)</button>
-      <button data-diff="normal" class="selected">Normal (650g, 30 liv)</button>
-      <button data-diff="impossible">Impossible (500g, 20 liv)</button>
+      <button data-diff="easy">Easy (700g, 40 liv)</button>
+      <button data-diff="normal" class="selected">Normal (550g, 30 liv)</button>
+      <button data-diff="impossible">Impossible (420g, 20 liv)</button>
     </div>
 
     <div class="sectionLabel">2. Välj Byggare / Ras</div>
@@ -197,7 +229,7 @@
     <h1 id="mgTitle">Minispel</h1>
     <p id="mgStatus">Träffa målet för bonusguld innan 5-sekundersnedräkningen startar!</p>
     <div id="mgArea" class="hidden">
-      <button id="mgTarget">+15g</button>
+      <button id="mgTarget">+12g</button>
     </div>
     <div style="display:flex;justify-content:space-between;gap:10px;">
       <button id="btnMgStart" class="primary">Spela Minispel</button>
@@ -210,25 +242,27 @@
 (() => {
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
+  const mmCanvas = document.getElementById('minimapCanvas');
+  const mmCtx = mmCanvas.getContext('2d');
 
-  // --- KARTDIMENSIONER (3x längd + utökade övre sidokorridorer, 11 rutor bredd) ---
+  // --- NEDKORTAD KARTA ENLIGT RÖDMARKERADE SEKTIONER (11 rutor breda korridorer) ---
   const TILE = 32;
   const CORRIDOR = 11; // 5 byggbara | 1 monsterlinje | 5 byggbara
   const HALF = 5;
 
-  const SIDE_SPAWN_LEN = 24;
-  const TOP_ARM_LEN = 24;
-  const VERT_ARM_LEN = 39;
-  const CASTLE_CORRIDOR_LEN = 30;
+  const SIDE_SPAWN_LEN = 12;      // Kortare övre sidokorridorer
+  const MID_GAP_HALF = 12;        // Kortare nedre horisontell möteskorridor (vänster & höger till mitten)
+  const VERT_ARM_LEN = 20;        // Kortare lodräta armar
+  const CASTLE_CORRIDOR_LEN = 16; // Kortare slottskorridor
 
-  const GRID_W = SIDE_SPAWN_LEN + CORRIDOR + TOP_ARM_LEN + 10 + TOP_ARM_LEN + CORRIDOR + SIDE_SPAWN_LEN;
-  const GRID_H = 4 + CORRIDOR + VERT_ARM_LEN + CORRIDOR + CASTLE_CORRIDOR_LEN + 6;
+  const GRID_W = SIDE_SPAWN_LEN + CORRIDOR + MID_GAP_HALF + 1 + MID_GAP_HALF + CORRIDOR + SIDE_SPAWN_LEN;
+  const GRID_H = 3 + CORRIDOR + VERT_ARM_LEN + CORRIDOR + CASTLE_CORRIDOR_LEN + 5;
 
-  const LEFT_X = SIDE_SPAWN_LEN + HALF + 1;
+  const LEFT_X = SIDE_SPAWN_LEN + HALF;
   const CENTER_X = Math.floor(GRID_W / 2);
-  const RIGHT_X = GRID_W - SIDE_SPAWN_LEN - HALF - 2;
+  const RIGHT_X = GRID_W - SIDE_SPAWN_LEN - HALF - 1;
 
-  const TOP_Y = 4 + HALF;
+  const TOP_Y = 3 + HALF;
   const MID_Y = TOP_Y + CORRIDOR + VERT_ARM_LEN;
   const CASTLE_Y = MID_Y + CASTLE_CORRIDOR_LEN + HALF;
 
@@ -236,10 +270,11 @@
   const SPAWN_R = { x: GRID_W - 2, y: TOP_Y };
   const CASTLE = { x: CENTER_X, y: CASTLE_Y };
 
-  // 0 = vägg, 1 = byggbar mark, 2 = monsterlinje, 3 = torn/bas, 4 = spawn/slott
-  let grid = [];
+  // Waypoints (övre mittkorridor borttagen – monstren går direkt ned via vänster/höger arm)
   const WAYPOINTS_L = [SPAWN_L, { x: LEFT_X, y: TOP_Y }, { x: LEFT_X, y: MID_Y }, { x: CENTER_X, y: MID_Y }, CASTLE];
   const WAYPOINTS_R = [SPAWN_R, { x: RIGHT_X, y: TOP_Y }, { x: RIGHT_X, y: MID_Y }, { x: CENTER_X, y: MID_Y }, CASTLE];
+
+  let grid = [];
   let pathL = [], pathR = [];
 
   // --- WC3 DAMAGE VS ARMOR MATRIX ---
@@ -282,19 +317,19 @@
   const TOWER_MAP = Object.fromEntries(TOWERS.map(t => [t.id, t]));
 
   // --- STATE ---
-  let state = 'START'; // START, BUILD, WAVE, MG_OFFER, MG_ACTIVE, GAMEOVER, VICTORY
+  let state = 'START';
   let difficulty = 'normal';
   let selectedBuilder = 'royal';
   let selectedBuildId = 'base_hq';
   let selectedTower = null;
 
-  let towers = new Map(); // "x,y" -> obj
+  let towers = new Map();
   let enemies = [];
   let projectiles = [];
   let spawnQueue = [];
   let spawnCD = 0;
 
-  let gold = 650, waveKillGold = 0, lastBonus = 0;
+  let gold = 550, waveKillGold = 0, lastBonus = 0;
   let lives = 30, wave = 0, maxWaves = 45;
   let buildTimer = 5.0;
   let baseBuilt = false, baseTier = 1;
@@ -307,10 +342,11 @@
   // Camera
   let camX = GRID_W * TILE * 0.5;
   let camY = GRID_H * TILE * 0.5;
-  let camZoom = 0.36;
+  let camZoom = 0.62;
   let hover = { x: -1, y: -1 };
   let keys = {};
-  let dragging = false, dragStart = { x: 0, y: 0 }, camStart = { x: 0, y: 0 };
+  let dragging = false, dragMoved = false, dragStart = { x: 0, y: 0 }, camStart = { x: 0, y: 0 };
+  let mmDragging = false;
 
   // UI refs
   const lblGold = document.getElementById('lblGold');
@@ -335,9 +371,9 @@
 
   function initMap() {
     grid = Array.from({ length: GRID_W }, () => Array(GRID_H).fill(0));
+    // Endast de nedkortade sidokorridorerna (ingen övre mittkorridor!)
     carveH(SPAWN_L.x, LEFT_X, TOP_Y);
     carveH(RIGHT_X, SPAWN_R.x, TOP_Y);
-    carveH(LEFT_X, RIGHT_X, TOP_Y);
     carveV(LEFT_X, TOP_Y, MID_Y);
     carveV(RIGHT_X, TOP_Y, MID_Y);
     carveH(LEFT_X, RIGHT_X, MID_Y);
@@ -488,26 +524,43 @@
 
   function startGame() {
     startOverlay.classList.add('hidden');
-    gold = difficulty === 'easy' ? 800 : (difficulty === 'impossible' ? 500 : 650);
+    gold = difficulty === 'easy' ? 700 : (difficulty === 'impossible' ? 420 : 550);
     lives = difficulty === 'easy' ? 40 : (difficulty === 'impossible' ? 20 : 30);
+    camX = GRID_W * TILE * 0.5;
+    camY = GRID_H * TILE * 0.5;
     renderBuildButtons();
     updateTowerInfo();
     state = 'BUILD';
     buildTimer = 5.0;
   }
 
-  function wc3EnemyInfo(w, isBoss, isFlying) {
-    if (isBoss) return { type: w % 10 === 0 ? 'Pit Lord' : 'Dreadlord', armorType: 'Hero', armor: 8 + w * 0.4, speed: 52, color: '#d92638' };
-    if (isFlying) return { type: w >= 20 ? 'Frost Wyrm' : 'Gargoyle', armorType: 'Light', armor: 3 + w * 0.2, speed: 76, color: '#80e5ff' };
-    const list = [
-      { type: 'Footman',     armorType: 'Heavy',     armor: 4, speed: 72, color: '#4073d9' },
-      { type: 'Grunt',       armorType: 'Heavy',     armor: 5, speed: 68, color: '#40a633' },
-      { type: 'Ghoul',       armorType: 'Unarmored', armor: 1, speed: 96, color: '#808c80' },
-      { type: 'Crypt Fiend', armorType: 'Medium',    armor: 3, speed: 76, color: '#664794' },
-      { type: 'Abomination', armorType: 'Fortified', armor: 7, speed: 56, color: '#947057' }
+  // --- WARCRAFT III CREEPS (tåligare HP, 60 % minskad guldersättning) ---
+  function wc3CreepInfo(w, isBoss, isFlying) {
+    if (isBoss) {
+      const bosses = [
+        { type: 'Granite Golem', armorType: 'Hero', armor: 10 + w * 0.45, speed: 52, color: '#8f8b84', skin: 'golem', regen: 0.015 },
+        { type: 'Infernal',      armorType: 'Hero', armor: 11 + w * 0.45, speed: 58, color: '#47b83c', skin: 'infernal', regen: 0.01 },
+        { type: 'Red Dragon',    armorType: 'Hero', armor: 12 + w * 0.5,  speed: 62, color: '#d92626', skin: 'dragon', regen: 0.012 }
+      ];
+      return { ...bosses[(w / 5 - 1) % bosses.length] };
+    }
+    if (isFlying) {
+      return w >= 20
+        ? { type: 'Frost Wyrm', armorType: 'Light', armor: 5 + w * 0.25, speed: 78, color: '#7ce0ff', skin: 'wyrm', regen: 0 }
+        : { type: 'Harpy Windwitch', armorType: 'Light', armor: 4 + w * 0.2, speed: 82, color: '#c48de0', skin: 'harpy', regen: 0 };
+    }
+    const creeps = [
+      { type: 'Gnoll Brute',      armorType: 'Heavy',     armor: 5, speed: 72, color: '#a87c4f', skin: 'gnoll',    regen: 0 },
+      { type: 'Murloc Tiderunner',armorType: 'Medium',    armor: 3, speed: 88, color: '#39a399', skin: 'murloc',   regen: 0.01 },
+      { type: 'Kobold Geomancer', armorType: 'Unarmored', armor: 2, speed: 76, color: '#8c6d46', skin: 'kobold',   regen: 0 },
+      { type: 'Forest Troll',     armorType: 'Medium',    armor: 4, speed: 78, color: '#4c9e47', skin: 'troll',    regen: 0.025 },
+      { type: 'Mud Golem',        armorType: 'Fortified', armor: 8, speed: 56, color: '#78624b', skin: 'golem',    regen: 0 },
+      { type: 'Ogre Magi',        armorType: 'Heavy',     armor: 7, speed: 62, color: '#5878a3', skin: 'ogre',     regen: 0.008 },
+      { type: 'Centaur Outrunner',armorType: 'Medium',    armor: 5, speed: 94, color: '#9c5c44', skin: 'centaur',  regen: 0 },
+      { type: 'Satyr Shadowdancer',armorType:'Unarmored', armor: 4, speed: 86, color: '#7c4c9e', skin: 'satyr',    regen: 0.01 }
     ];
-    const p = { ...list[w % list.length] };
-    p.armor += w * 0.25;
+    const p = { ...creeps[w % creeps.length] };
+    p.armor += w * 0.3;
     return p;
   }
 
@@ -518,11 +571,14 @@
     spawnQueue = [];
     const isBoss = wave % 5 === 0;
     const isFlying = wave % 4 === 0 && !isBoss;
-    const info = wc3EnemyInfo(wave, isBoss, isFlying);
-    const count = isBoss ? 2 : (12 + wave * 2);
-    const diffMult = difficulty === 'easy' ? 0.8 : (difficulty === 'impossible' ? 1.4 : 1.0);
-    const hp = 65 * Math.pow(1.16, wave) * diffMult * (isBoss ? 7.5 : 1.0);
-    const reward = Math.floor(5 + wave * 0.8) * (isBoss ? 10 : 1);
+    const info = wc3CreepInfo(wave, isBoss, isFlying);
+    const count = isBoss ? 2 : (14 + wave * 2);
+    const diffMult = difficulty === 'easy' ? 0.85 : (difficulty === 'impossible' ? 1.45 : 1.0);
+    // Tåligare monster (+65% bas-HP + brantare skalning)
+    const hp = 110 * Math.pow(1.22, wave) * diffMult * (isBoss ? 8.5 : 1.0);
+    // Minskad ersättning med 60 % (multiplicera med 0.40)
+    const baseReward = (5 + wave * 0.8) * (isBoss ? 10 : 1);
+    const reward = Math.max(1, Math.round(baseReward * 0.40));
     for (let i = 0; i < count; i++) {
       spawnQueue.push({
         side: i % 2 === 0 ? 'L' : 'R',
@@ -590,35 +646,56 @@
     updateTowerInfo();
   }
 
-  // --- INPUT ---
+  // --- INPUT (Klicka och dra med vänster- eller högerknapp) ---
   window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
   window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
   window.addEventListener('contextmenu', e => e.preventDefault());
 
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
-    camZoom = Math.max(0.2, Math.min(2.2, camZoom * (e.deltaY < 0 ? 1.12 : 0.89)));
+    camZoom = Math.max(0.28, Math.min(2.4, camZoom * (e.deltaY < 0 ? 1.12 : 0.89)));
   }, { passive: false });
 
   canvas.addEventListener('mousedown', e => {
-    if (e.button === 1 || e.button === 2) {
+    if (e.button === 0 || e.button === 1 || e.button === 2) {
       dragging = true;
+      dragMoved = false;
       dragStart = { x: e.clientX, y: e.clientY };
       camStart = { x: camX, y: camY };
-    } else if (e.button === 0 && (state === 'BUILD' || state === 'WAVE')) {
-      placeTower(hover.x, hover.y);
     }
   });
-  window.addEventListener('mouseup', () => dragging = false);
+  window.addEventListener('mouseup', e => {
+    if (dragging && !dragMoved && e.button === 0 && (state === 'BUILD' || state === 'WAVE')) {
+      placeTower(hover.x, hover.y);
+    }
+    dragging = false;
+  });
   window.addEventListener('mousemove', e => {
     if (dragging) {
-      camX = camStart.x - (e.clientX - dragStart.x) / camZoom;
-      camY = camStart.y - (e.clientY - dragStart.y) / camZoom;
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+      if (Math.hypot(dx, dy) > 5) dragMoved = true;
+      if (dragMoved) {
+        camX = camStart.x - dx / camZoom;
+        camY = camStart.y - dy / camZoom;
+      }
     }
     const wx = (e.clientX - canvas.width / 2) / camZoom + camX;
     const wy = (e.clientY - canvas.height / 2) / camZoom + camY;
     hover = { x: Math.floor(wx / TILE), y: Math.floor(wy / TILE) };
   });
+
+  // --- MINIMAP CLICK & DRAG ---
+  function moveCamFromMinimap(e) {
+    const rect = mmCanvas.getBoundingClientRect();
+    const rx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const ry = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    camX = rx * GRID_W * TILE;
+    camY = ry * GRID_H * TILE;
+  }
+  mmCanvas.addEventListener('mousedown', e => { mmDragging = true; moveCamFromMinimap(e); });
+  window.addEventListener('mousemove', e => { if (mmDragging) moveCamFromMinimap(e); });
+  window.addEventListener('mouseup', () => mmDragging = false);
 
   // UI Handlers
   document.querySelectorAll('#diffBtns button').forEach(btn => {
@@ -687,6 +764,113 @@
     mgTarget.style.top = (10 + Math.random() * (mgArea.clientHeight - 45)) + 'px';
   }
 
+  // --- DRAW WC3 CREEP SPRITES ---
+  function drawCreep(e) {
+    let ey = e.y;
+    const r = e.boss ? 16 : 11;
+    const bob = Math.sin(timeElapsed * 9 + e.x * 0.04) * 1.8;
+    if (e.flying) {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath(); ctx.arc(e.x, e.y + 13, r * 0.72, 0, Math.PI * 2); ctx.fill();
+      ey += bob - 11;
+    }
+
+    ctx.save();
+    ctx.translate(e.x, ey);
+
+    // Aura-ring för regeneration / bossar
+    if (e.boss || e.regen > 0) {
+      ctx.strokeStyle = e.boss ? 'rgba(255, 80, 50, 0.55)' : 'rgba(80, 230, 100, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, r + 4, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Kropp & detaljer per WC3 Creep-typ
+    switch (e.skin) {
+      case 'gnoll':
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#5c4028'; ctx.fillRect(-r*0.6, -r*0.9, r*1.2, 5); // päls
+        ctx.strokeStyle = '#d0d5dd'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(6, -6); ctx.lineTo(13, 6); ctx.stroke(); // spikklubba
+        break;
+      case 'murloc':
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#20635d'; ctx.beginPath(); ctx.moveTo(0, -r - 3); ctx.lineTo(-5, -r + 4); ctx.lineTo(5, -r + 4); ctx.fill(); // ryggfena
+        break;
+      case 'troll':
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e63946'; ctx.fillRect(-3, -r - 3, 6, 6); // hanekam
+        break;
+      case 'golem':
+        ctx.fillStyle = e.color; ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.strokeStyle = '#3b332b'; ctx.lineWidth = 2; ctx.strokeRect(-r, -r, r * 2, r * 2);
+        break;
+      case 'infernal':
+        ctx.fillStyle = '#2b2d30'; ctx.beginPath(); ctx.arc(0, 0, r + 1, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#5cff47'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r - 3, 0, Math.PI * 2); ctx.stroke();
+        break;
+      case 'dragon':
+      case 'wyrm':
+      case 'harpy': {
+        const wing = Math.sin(timeElapsed * 14) * 5;
+        ctx.strokeStyle = e.color; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-r - 8, -4 + wing); ctx.lineTo(0, 0); ctx.lineTo(r + 8, -4 + wing);
+        ctx.stroke();
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'ogre':
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r + 2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#82a3cf';
+        ctx.beginPath(); ctx.arc(-4, -5, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(4, -5, 4.5, 0, Math.PI * 2); ctx.fill();
+        break;
+      default:
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        break;
+    }
+
+    // HP-mätare
+    const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
+    ctx.fillStyle = '#111'; ctx.fillRect(-13, -r - 9, 26, 4);
+    ctx.fillStyle = e.boss ? '#ff3333' : '#33e633'; ctx.fillRect(-13, -r - 9, 26 * ratio, 4);
+    ctx.restore();
+  }
+
+  function drawMinimap() {
+    const mw = mmCanvas.width, mh = mmCanvas.height;
+    const sx = mw / (GRID_W * TILE), sy = mh / (GRID_H * TILE);
+    mmCtx.fillStyle = '#090c12';
+    mmCtx.fillRect(0, 0, mw, mh);
+
+    for (let x = 0; x < GRID_W; x++) {
+      for (let y = 0; y < GRID_H; y++) {
+        const v = grid[x][y];
+        if (v === 0) continue;
+        mmCtx.fillStyle = v === 2 ? '#594b3e' : (v === 4 ? '#d9b336' : '#323846');
+        mmCtx.fillRect(x * TILE * sx, y * TILE * sy, Math.max(1, TILE * sx), Math.max(1, TILE * sy));
+      }
+    }
+    // Torn på minimap
+    for (const t of towers.values()) {
+      mmCtx.fillStyle = t.base ? '#ffd166' : '#7cc4ff';
+      mmCtx.fillRect(t.gx * TILE * sx, t.gy * TILE * sy, 3, 3);
+    }
+    // Fiender på minimap
+    for (const e of enemies) {
+      mmCtx.fillStyle = e.boss ? '#ff2222' : '#ff6b6b';
+      mmCtx.fillRect(e.x * sx - 1, e.y * sy - 1, e.boss ? 4 : 2.5, e.boss ? 4 : 2.5);
+    }
+    // Kamera-rektangel
+    const vw = (canvas.width / camZoom) * sx;
+    const vh = (canvas.height / camZoom) * sy;
+    const vx = camX * sx - vw / 2;
+    const vy = camY * sy - vh / 2;
+    mmCtx.strokeStyle = '#ffd166';
+    mmCtx.lineWidth = 1.5;
+    mmCtx.strokeRect(vx, vy, vw, vh);
+  }
+
   // --- MAIN LOOP ---
   let lastT = performance.now();
   function loop(now) {
@@ -699,7 +883,6 @@
       canvas.height = window.innerHeight;
     }
 
-    // Camera pan
     const panSpeed = 680 / camZoom;
     if (keys['w'] || keys['arrowup']) camY -= panSpeed * dt;
     if (keys['s'] || keys['arrowdown']) camY += panSpeed * dt;
@@ -713,7 +896,6 @@
       buildTimer -= dt;
       if (buildTimer <= 0) startNextWave();
     } else if (state === 'WAVE') {
-      // Spawn
       if (spawnQueue.length) {
         spawnCD -= dt;
         if (spawnCD <= 0) {
@@ -728,10 +910,13 @@
           });
         }
       }
-      // Move enemies
       const cw = g2w(CASTLE.x, CASTLE.y);
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
+        // WC3 Creep regeneration (t.ex. Troll / Bossar)
+        if (e.regen > 0 && e.hp < e.maxHp) {
+          e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.regen * dt);
+        }
         if (e.slowT > 0) e.slowT -= dt; else e.slowF = 0;
         const spd = e.speed * (1 - e.slowF);
         let tgt = cw;
@@ -759,7 +944,6 @@
           }
         }
       }
-      // Towers fire
       for (const t of towers.values()) {
         if (t.wall) continue;
         t.cd -= dt;
@@ -777,7 +961,6 @@
           projectiles.push({ x: tp.x, y: tp.y, target: best, dmg: critDmg, splash: t.splash, slow: t.slow, atk: t.atk, dmgType: t.dmgType, color: t.color });
         }
       }
-      // Projectiles
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i];
         if (!enemies.includes(p.target)) { projectiles.splice(i, 1); continue; }
@@ -797,7 +980,6 @@
           p.y += (dy / d) * 540 * dt;
         }
       }
-      // Wave cleared
       if (!spawnQueue.length && !enemies.length && state === 'WAVE') {
         lastBonus = Math.round(waveKillGold * 0.30);
         gold += lastBonus;
@@ -821,16 +1003,15 @@
       }
     } else if (state === 'MG_ACTIVE') {
       mgTimer -= dt;
-      document.getElementById('mgStatus').textContent = `Tid kvar: ${Math.max(0, mgTimer).toFixed(1)}s | Poäng: ${mgScore} (+${mgScore * 15}g)`;
+      document.getElementById('mgStatus').textContent = `Tid kvar: ${Math.max(0, mgTimer).toFixed(1)}s | Poäng: ${mgScore} (+${mgScore * 12}g)`;
       if (mgTimer <= 0) {
-        gold += mgScore * 15;
+        gold += mgScore * 12;
         minigameOverlay.classList.add('hidden');
         mgArea.classList.add('hidden');
         state = 'BUILD'; buildTimer = 5.0;
       }
     }
 
-    // Update HUD
     lblGold.textContent = `Guld: ${gold}`;
     lblLives.textContent = `Liv: ${lives}`;
     lblWave.textContent = `Våg: ${wave} / ${maxWaves}`;
@@ -842,6 +1023,7 @@
       (state === 'WAVE' ? `Monster kvar: ${enemies.length + spawnQueue.length}` : 'Redo');
 
     draw();
+    drawMinimap();
     requestAnimationFrame(loop);
   }
 
@@ -854,7 +1036,6 @@
     ctx.scale(camZoom, camZoom);
     ctx.translate(-camX, -camY);
 
-    // Grid
     for (let x = 0; x < GRID_W; x++) {
       for (let y = 0; y < GRID_H; y++) {
         const v = grid[x][y];
@@ -866,7 +1047,6 @@
       }
     }
 
-    // Waypoint lines (green)
     [WAYPOINTS_L, WAYPOINTS_R].forEach(wps => {
       ctx.strokeStyle = 'rgba(40, 230, 100, 0.55)';
       ctx.lineWidth = 4;
@@ -878,20 +1058,17 @@
       ctx.stroke();
     });
 
-    // Castle
     const cw = g2w(CASTLE.x, CASTLE.y);
     ctx.fillStyle = '#d1ad38';
     ctx.fillRect(cw.x - TILE * 2.5, cw.y - TILE * 2, TILE * 5, TILE * 4);
     ctx.fillStyle = '#4b453c';
     ctx.fillRect(cw.x - TILE * 2, cw.y - TILE * 1.5, TILE * 4, TILE * 3);
 
-    // Hover
     if (inBounds(hover.x, hover.y) && (grid[hover.x][hover.y] === 1 || grid[hover.x][hover.y] === 2)) {
       ctx.fillStyle = 'rgba(60, 255, 100, 0.35)';
       ctx.fillRect(hover.x * TILE, hover.y * TILE, TILE, TILE);
     }
 
-    // Towers & Shield
     for (const t of towers.values()) {
       const p = g2w(t.gx, t.gy);
       ctx.fillStyle = t.color;
@@ -909,23 +1086,8 @@
       }
     }
 
-    // Enemies
-    for (const e of enemies) {
-      let ey = e.y;
-      const r = e.boss ? 15 : 10;
-      if (e.flying) {
-        ctx.fillStyle = 'rgba(0,0,0,0.35)';
-        ctx.beginPath(); ctx.arc(e.x, e.y + 12, r * 0.7, 0, Math.PI * 2); ctx.fill();
-        ey += Math.sin(timeElapsed * 8) * 2 - 10;
-      }
-      ctx.fillStyle = e.color;
-      ctx.beginPath(); ctx.arc(e.x, ey, r, 0, Math.PI * 2); ctx.fill();
-      const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
-      ctx.fillStyle = '#111'; ctx.fillRect(e.x - 12, ey - r - 7, 24, 4);
-      ctx.fillStyle = e.boss ? '#ff3333' : '#33e633'; ctx.fillRect(e.x - 12, ey - r - 7, 24 * ratio, 4);
-    }
+    for (const e of enemies) drawCreep(e);
 
-    // Projectiles
     for (const p of projectiles) {
       ctx.fillStyle = p.color;
       ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill();

@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Skibi's Castle TD v6.02 - 2D Remake</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #0d1017;
+    color: #e6ecf5;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+  #gameCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+  }
+  /* HUD */
+  #topHud {
+    position: fixed; top: 0; left: 0; right: 0;
+    background: rgba(15, 19, 28, 0.92);
+    border-bottom: 1px solid #2c3548;
+    padding: 8px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    z-index: 10;
+    font-size: 14px;
+  }
+  #topHud .group { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .pill {
+    background: #1b2232;
+    border: 1px solid #2f3b54;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+  .gold { color: #ffd166; }
+  .lives { color: #ff6b6b; }
+  .wave { color: #7cc4ff; }
+  button {
+    background: #253047;
+    color: #eef3fb;
+    border: 1px solid #3c4d70;
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover:not(:disabled) { background: #31405e; border-color: #6382bd; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: #c89b2b; color: #111; border-color: #f0c954; }
+  button.primary:hover:not(:disabled) { background: #dfb23c; }
+  button.shield { background: #1e6091; border-color: #48cae4; color: #fff; }
+  button.danger { background: #8c2323; border-color: #d94c4c; }
+
+  #bottomHud {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(15, 19, 28, 0.94);
+    border-top: 1px solid #2c3548;
+    padding: 8px 14px;
+    display: flex; flex-direction: column; gap: 6px;
+    z-index: 10;
+  }
+  #towerInfoRow {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 13px; color: #cbd5e1;
+  }
+  #buildRow {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+  }
+  .towerBtn {
+    display: flex; align-items: center; gap: 6px;
+    white-space: nowrap; font-size: 12px; padding: 6px 10px;
+  }
+  .towerBtn.active { border-color: #ffd166; background: #3a3420; }
+  .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+  /* Overlays */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(7, 9, 14, 0.82);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 30;
+  }
+  .panel {
+    background: #141925;
+    border: 1px solid #35415c;
+    border-radius: 12px;
+    padding: 22px;
+    width: min(580px, 92vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.65);
+  }
+  .panel h1 { font-size: 22px; color: #ffd166; margin-bottom: 6px; }
+  .panel p { font-size: 13px; color: #aab6cb; margin-bottom: 12px; line-height: 1.45; }
+  .sectionLabel { font-size: 12px; text-transform: uppercase; color: #8ea0bf; margin: 10px 0 6px; letter-spacing: 0.05em; }
+  .gridBtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; }
+  .gridBtns button.selected { border-color: #ffd166; background: #3a3320; color: #ffd166; }
+  .hidden { display: none !important; }
+
+  /* Minigame */
+  #mgArea {
+    position: relative;
+    height: 180px;
+    background: #0c1018;
+    border: 1px solid #2d3952;
+    border-radius: 8px;
+    margin: 10px 0;
+    overflow: hidden;
+  }
+  #mgTarget {
+    position: absolute;
+    padding: 6px 10px;
+    background: #ffd166;
+    color: #111;
+    border-radius: 999px;
+    font-weight: 800;
+    border: 2px solid #fff;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- Topp-HUD (Ingen pausknapp) -->
+<div id="topHud">
+  <div class="group">
+    <span class="pill gold" id="lblGold">Guld: 650</span>
+    <span class="pill lives" id="lblLives">Liv: 30</span>
+    <span class="pill wave" id="lblWave">Våg: 0 / 45</span>
+    <span class="pill" id="lblBaseTier">Bas: Ej byggd</span>
+  </div>
+  <div class="group">
+    <span id="lblWaveStatus" style="font-size:13px;color:#cbd5e1;">Väntar på start...</span>
+    <button id="btnUpgradeBase" disabled>Uppgradera Bas (T2: 120g)</button>
+    <button id="btnShield" class="shield" disabled>Sköld: Torn-osårbarhet (5s)</button>
+  </div>
+</div>
+
+<!-- Botten-HUD -->
+<div id="bottomHud">
+  <div id="towerInfoRow">
+    <span id="lblTowerInfo">Placera ut din Byggarbas (T1) för att låsa upp torn.</span>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-size:12px;color:#94a3b8;">WASD / Dra högerklick = Panorera • Scroll = Zoom</span>
+      <button id="btnSell" class="danger hidden">Sälj (100%)</button>
+    </div>
+  </div>
+  <div id="buildRow"></div>
+</div>
+
+<!-- Startskärm -->
+<div id="startOverlay" class="overlay">
+  <div class="panel">
+    <h1>SKIBI'S CASTLE TD v6.02 (2D Remake)</h1>
+    <p>3x längd på alla sektioner + utökade övre sidokorridorer. Alla monster (även flygande) följer de gröna waypoints. Komplett WC3 Damage vs. Armor-system och 3 torn per tier.</p>
+
+    <div class="sectionLabel">1. Välj Svårighetsgrad</div>
+    <div class="gridBtns" id="diffBtns">
+      <button data-diff="easy">Easy (800g, 40 liv)</button>
+      <button data-diff="normal" class="selected">Normal (650g, 30 liv)</button>
+      <button data-diff="impossible">Impossible (500g, 20 liv)</button>
+    </div>
+
+    <div class="sectionLabel">2. Välj Byggare / Ras</div>
+    <div class="gridBtns" id="builderBtns"></div>
+
+    <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+      <button id="btnStartGame" class="primary" style="font-size:15px;padding:10px 22px;">STARTA SPELET</button>
+    </div>
+  </div>
+</div>
+
+<!-- Game Over / Victory -->
+<div id="gameOverOverlay" class="overlay hidden">
+  <div class="panel" style="text-align:center;">
+    <h1 id="goTitle">GAME OVER</h1>
+    <p id="goMsg">Slottet har fallit.</p>
+    <div style="display:flex;justify-content:center;gap:10px;margin-top:14px;">
+      <button id="btnRetry" class="primary">Försök igen</button>
+      <button id="btnQuitMenu">Till startmenyn</button>
+    </div>
+  </div>
+</div>
+
+<!-- Minispel -->
+<div id="minigameOverlay" class="overlay hidden">
+  <div class="panel">
+    <h1 id="mgTitle">Minispel</h1>
+    <p id="mgStatus">Träffa målet för bonusguld innan 5-sekundersnedräkningen startar!</p>
+    <div id="mgArea" class="hidden">
+      <button id="mgTarget">+15g</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:10px;">
+      <button id="btnMgStart" class="primary">Spela Minispel</button>
+      <button id="btnMgSkip">Hoppa över (5s till våg)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // --- KARTDIMENSIONER (3x längd + utökade övre sidokorridorer, 11 rutor bredd) ---
+  const TILE = 32;
+  const CORRIDOR = 11; // 5 byggbara | 1 monsterlinje | 5 byggbara
+  const HALF = 5;
+
+  const SIDE_SPAWN_LEN = 24;
+  const TOP_ARM_LEN = 24;
+  const VERT_ARM_LEN = 39;
+  const CASTLE_CORRIDOR_LEN = 30;
+
+  const GRID_W = SIDE_SPAWN_LEN + CORRIDOR + TOP_ARM_LEN + 10 + TOP_ARM_LEN + CORRIDOR + SIDE_SPAWN_LEN;
+  const GRID_H = 4 + CORRIDOR + VERT_ARM_LEN + CORRIDOR + CASTLE_CORRIDOR_LEN + 6;
+
+  const LEFT_X = SIDE_SPAWN_LEN + HALF + 1;
+  const CENTER_X = Math.floor(GRID_W / 2);
+  const RIGHT_X = GRID_W - SIDE_SPAWN_LEN - HALF - 2;
+
+  const TOP_Y = 4 + HALF;
+  const MID_Y = TOP_Y + CORRIDOR + VERT_ARM_LEN;
+  const CASTLE_Y = MID_Y + CASTLE_CORRIDOR_LEN + HALF;
+
+  const SPAWN_L = { x: 1, y: TOP_Y };
+  const SPAWN_R = { x: GRID_W - 2, y: TOP_Y };
+  const CASTLE = { x: CENTER_X, y: CASTLE_Y };
+
+  // 0 = vägg, 1 = byggbar mark, 2 = monsterlinje, 3 = torn/bas, 4 = spawn/slott
+  let grid = [];
+  const WAYPOINTS_L = [SPAWN_L, { x: LEFT_X, y: TOP_Y }, { x: LEFT_X, y: MID_Y }, { x: CENTER_X, y: MID_Y }, CASTLE];
+  const WAYPOINTS_R = [SPAWN_R, { x: RIGHT_X, y: TOP_Y }, { x: RIGHT_X, y: MID_Y }, { x: CENTER_X, y: MID_Y }, CASTLE];
+  let pathL = [], pathR = [];
+
+  // --- WC3 DAMAGE VS ARMOR MATRIX ---
+  const ATK_VS_ARMOR = {
+    Normal:   { Unarmored: 1.0, Light: 1.0,  Medium: 1.5,  Heavy: 1.0,  Fortified: 0.7,  Hero: 0.5, Divine: 0.05 },
+    Piercing: { Unarmored: 1.5, Light: 2.0,  Medium: 0.75, Heavy: 1.0,  Fortified: 0.35, Hero: 0.5, Divine: 0.05 },
+    Magic:    { Unarmored: 1.0, Light: 1.25, Medium: 0.75, Heavy: 2.0,  Fortified: 0.35, Hero: 0.5, Divine: 0.05 },
+    Siege:    { Unarmored: 1.5, Light: 1.0,  Medium: 1.0,  Heavy: 1.0,  Fortified: 1.5,  Hero: 0.5, Divine: 0.05 },
+    Hero:     { Unarmored: 1.0, Light: 1.0,  Medium: 1.0,  Heavy: 1.0,  Fortified: 0.5,  Hero: 1.0, Divine: 0.05 },
+    Chaos:    { Unarmored: 1.0, Light: 1.0,  Medium: 1.0,  Heavy: 1.0,  Fortified: 1.0,  Hero: 1.0, Divine: 1.0 }
+  };
+
+  const BUILDERS = [
+    { id: 'royal',        name: 'Royal',        color: '#f2cc40' },
+    { id: 'military',     name: 'Military',     color: '#73a666' },
+    { id: 'kitsune',      name: 'Kitsune',      color: '#f28c33' },
+    { id: 'shadow',       name: 'Shadow',       color: '#8c59bf' },
+    { id: 'demon',        name: 'Demon',        color: '#e63333' },
+    { id: 'elementalist', name: 'Elementalist', color: '#40d9f2' },
+    { id: 'specialist',   name: 'Specialist',   color: '#d9d9f2' }
+  ];
+
+  // 3 torn per tier + Byggarbas + Murtorn (5g)
+  const TOWERS = [
+    { id: 'base_hq',   name: 'Byggarbas (T1)', cost: 0,   tier: 1, dmg: 0,   spd: 0,   rng: 0,   splash: 0,  slow: 0,    crit: 0,    atk: 'Normal',   dmgType: 'Normal',    air: false, wall: true,  base: true,  req: '',          color: '#f5d74d' },
+    { id: 'wall_maze', name: 'Murtorn',        cost: 5,   tier: 1, dmg: 0,   spd: 0,   rng: 0,   splash: 0,  slow: 0,    crit: 0,    atk: 'Normal',   dmgType: 'Normal',    air: false, wall: true,  base: false, req: '',          color: '#858a94' },
+    // Tier 1
+    { id: 't1_guard',  name: 'Footman Post',   cost: 30,  tier: 1, dmg: 26,  spd: 1.3, rng: 170, splash: 0,  slow: 0,    crit: 0.10, atk: 'Normal',   dmgType: 'Normal',    air: false, wall: false, base: false, req: '',          color: '#598ce6' },
+    { id: 't1_archer', name: 'Archer Tower',   cost: 35,  tier: 1, dmg: 24,  spd: 1.9, rng: 230, splash: 0,  slow: 0,    crit: 0.15, atk: 'Piercing', dmgType: 'Normal',    air: true,  wall: false, base: false, req: '',          color: '#40c766' },
+    { id: 't1_mage',   name: 'Arcane Altar',   cost: 40,  tier: 1, dmg: 32,  spd: 1.2, rng: 195, splash: 32, slow: 0.15, crit: 0.05, atk: 'Magic',    dmgType: 'Magic',     air: true,  wall: false, base: false, req: '',          color: '#73b3ff' },
+    // Tier 2
+    { id: 't2_cannon', name: 'Siege Cannon',   cost: 75,  tier: 2, dmg: 78,  spd: 0.8, rng: 225, splash: 75, slow: 0,    crit: 0.10, atk: 'Siege',    dmgType: 'Normal',    air: false, wall: false, base: false, req: 't1_guard',  color: '#bf8033' },
+    { id: 't2_frost',  name: 'Frost Spire',    cost: 80,  tier: 2, dmg: 52,  spd: 1.3, rng: 220, splash: 55, slow: 0.45, crit: 0.10, atk: 'Magic',    dmgType: 'Magic',     air: true,  wall: false, base: false, req: 't1_mage',   color: '#66ebff' },
+    { id: 't2_rifle',  name: 'Rifle Bastion',  cost: 70,  tier: 2, dmg: 58,  spd: 2.2, rng: 270, splash: 0,  slow: 0,    crit: 0.22, atk: 'Piercing', dmgType: 'Normal',    air: true,  wall: false, base: false, req: 't1_archer', color: '#8cb859' },
+    // Tier 3
+    { id: 't3_hero',   name: 'Hero Sanctum',   cost: 145, tier: 3, dmg: 165, spd: 1.4, rng: 250, splash: 50, slow: 0.10, crit: 0.30, atk: 'Hero',     dmgType: 'Universal', air: true,  wall: false, base: false, req: 't2_rifle',  color: '#ffd940' },
+    { id: 't3_chaos',  name: 'Chaos Obelisk',  cost: 165, tier: 3, dmg: 185, spd: 1.2, rng: 240, splash: 85, slow: 0.25, crit: 0.15, atk: 'Chaos',    dmgType: 'Universal', air: true,  wall: false, base: false, req: 't2_cannon', color: '#eb2e40' },
+    { id: 't3_storm',  name: 'Storm Nexus',    cost: 155, tier: 3, dmg: 140, spd: 2.0, rng: 275, splash: 72, slow: 0.35, crit: 0.20, atk: 'Magic',    dmgType: 'Magic',     air: true,  wall: false, base: false, req: 't2_frost',  color: '#a659ff' }
+  ];
+  const TOWER_MAP = Object.fromEntries(TOWERS.map(t => [t.id, t]));
+
+  // --- STATE ---
+  let state = 'START'; // START, BUILD, WAVE, MG_OFFER, MG_ACTIVE, GAMEOVER, VICTORY
+  let difficulty = 'normal';
+  let selectedBuilder = 'royal';
+  let selectedBuildId = 'base_hq';
+  let selectedTower = null;
+
+  let towers = new Map(); // "x,y" -> obj
+  let enemies = [];
+  let projectiles = [];
+  let spawnQueue = [];
+  let spawnCD = 0;
+
+  let gold = 650, waveKillGold = 0, lastBonus = 0;
+  let lives = 30, wave = 0, maxWaves = 45;
+  let buildTimer = 5.0;
+  let baseBuilt = false, baseTier = 1;
+  let shieldTimer = 0, shieldCD = 0;
+  let timeElapsed = 0;
+
+  // Minigame
+  let mgTimer = 0, mgScore = 0, mgName = 'Arena Rifle Shootout';
+
+  // Camera
+  let camX = GRID_W * TILE * 0.5;
+  let camY = GRID_H * TILE * 0.5;
+  let camZoom = 0.36;
+  let hover = { x: -1, y: -1 };
+  let keys = {};
+  let dragging = false, dragStart = { x: 0, y: 0 }, camStart = { x: 0, y: 0 };
+
+  // UI refs
+  const lblGold = document.getElementById('lblGold');
+  const lblLives = document.getElementById('lblLives');
+  const lblWave = document.getElementById('lblWave');
+  const lblBaseTier = document.getElementById('lblBaseTier');
+  const lblWaveStatus = document.getElementById('lblWaveStatus');
+  const lblTowerInfo = document.getElementById('lblTowerInfo');
+  const btnUpgradeBase = document.getElementById('btnUpgradeBase');
+  const btnShield = document.getElementById('btnShield');
+  const btnSell = document.getElementById('btnSell');
+  const buildRow = document.getElementById('buildRow');
+  const startOverlay = document.getElementById('startOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const minigameOverlay = document.getElementById('minigameOverlay');
+  const mgArea = document.getElementById('mgArea');
+  const mgTarget = document.getElementById('mgTarget');
+
+  function inBounds(x, y) { return x >= 0 && x < GRID_W && y >= 0 && y < GRID_H; }
+  function g2w(x, y) { return { x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 }; }
+  function key(x, y) { return `${x},${y}`; }
+
+  function initMap() {
+    grid = Array.from({ length: GRID_W }, () => Array(GRID_H).fill(0));
+    carveH(SPAWN_L.x, LEFT_X, TOP_Y);
+    carveH(RIGHT_X, SPAWN_R.x, TOP_Y);
+    carveH(LEFT_X, RIGHT_X, TOP_Y);
+    carveV(LEFT_X, TOP_Y, MID_Y);
+    carveV(RIGHT_X, TOP_Y, MID_Y);
+    carveH(LEFT_X, RIGHT_X, MID_Y);
+    carveV(CENTER_X, MID_Y, CASTLE_Y);
+
+    grid[SPAWN_L.x][SPAWN_L.y] = 4;
+    grid[SPAWN_R.x][SPAWN_R.y] = 4;
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dy = -2; dy <= 2; dy++) {
+        if (inBounds(CASTLE.x + dx, CASTLE.y + dy)) grid[CASTLE.x + dx][CASTLE.y + dy] = 4;
+      }
+    }
+    recalcPaths();
+  }
+
+  function carveH(x1, x2, cy) {
+    const a = Math.min(x1, x2), b = Math.max(x1, x2);
+    for (let x = a - HALF; x <= b + HALF; x++) {
+      for (let dy = -HALF; dy <= HALF; dy++) {
+        const y = cy + dy;
+        if (inBounds(x, y) && grid[x][y] === 0) grid[x][y] = 1;
+      }
+    }
+    for (let x = a; x <= b; x++) if (inBounds(x, cy)) grid[x][cy] = 2;
+  }
+
+  function carveV(cx, y1, y2) {
+    const a = Math.min(y1, y2), b = Math.max(y1, y2);
+    for (let y = a - HALF; y <= b + HALF; y++) {
+      for (let dx = -HALF; dx <= HALF; dx++) {
+        const x = cx + dx;
+        if (inBounds(x, y) && grid[x][y] === 0) grid[x][y] = 1;
+      }
+    }
+    for (let y = a; y <= b; y++) if (inBounds(cx, y)) grid[cx][y] = 2;
+  }
+
+  function findPath(s, g) {
+    const open = [s];
+    const came = new Map();
+    const gScore = new Map([[key(s.x, s.y), 0]]);
+    const fScore = new Map([[key(s.x, s.y), Math.abs(s.x - g.x) + Math.abs(s.y - g.y)]]);
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    while (open.length) {
+      let bi = 0, bf = fScore.get(key(open[0].x, open[0].y)) ?? Infinity;
+      for (let i = 1; i < open.length; i++) {
+        const sc = fScore.get(key(open[i].x, open[i].y)) ?? Infinity;
+        if (sc < bf) { bf = sc; bi = i; }
+      }
+      const cur = open.splice(bi, 1)[0];
+      if (cur.x === g.x && cur.y === g.y) {
+        const out = [cur];
+        let k = key(cur.x, cur.y);
+        while (came.has(k)) { const p = came.get(k); out.unshift(p); k = key(p.x, p.y); }
+        return out;
+      }
+      const ck = key(cur.x, cur.y);
+      for (const [dx, dy] of dirs) {
+        const nx = cur.x + dx, ny = cur.y + dy;
+        if (!inBounds(nx, ny)) continue;
+        const cv = grid[nx][ny];
+        if (cv === 0 || cv === 3) continue;
+        const nk = key(nx, ny);
+        const tg = (gScore.get(ck) ?? Infinity) + ((cv === 2 || cv === 4) ? 1.0 : 1.25);
+        if (tg < (gScore.get(nk) ?? Infinity)) {
+          came.set(nk, cur);
+          gScore.set(nk, tg);
+          fScore.set(nk, tg + Math.abs(nx - g.x) + Math.abs(ny - g.y));
+          if (!open.some(o => o.x === nx && o.y === ny)) open.push({ x: nx, y: ny });
+        }
+      }
+    }
+    return null;
+  }
+
+  function buildWaypointPath(wps) {
+    let full = [];
+    for (let i = 0; i < wps.length - 1; i++) {
+      const seg = findPath(wps[i], wps[i + 1]);
+      if (!seg) return null;
+      if (i > 0) seg.shift();
+      full = full.concat(seg);
+    }
+    return full;
+  }
+
+  function recalcPaths() {
+    const pl = buildWaypointPath(WAYPOINTS_L);
+    const pr = buildWaypointPath(WAYPOINTS_R);
+    if (!pl || !pr) return false;
+    pathL = pl; pathR = pr;
+    return true;
+  }
+
+  function hasTower(reqId) {
+    if (!reqId) return true;
+    for (const t of towers.values()) if (t.id === reqId) return true;
+    return false;
+  }
+
+  function renderBuildButtons() {
+    buildRow.innerHTML = '';
+    for (const t of TOWERS) {
+      if (t.base && baseBuilt) continue;
+      const btn = document.createElement('button');
+      btn.className = 'towerBtn' + (selectedBuildId === t.id ? ' active' : '');
+      const locked = t.tier > baseTier;
+      btn.disabled = locked;
+      btn.innerHTML = `<span class="swatch" style="background:${t.color}"></span>${t.name} ${t.cost}g${locked ? ` [T${t.tier}]` : ''}`;
+      btn.onclick = () => {
+        selectedBuildId = t.id;
+        selectedTower = null;
+        updateTowerInfo();
+        renderBuildButtons();
+      };
+      buildRow.appendChild(btn);
+    }
+  }
+
+  function updateTowerInfo() {
+    if (!selectedTower) {
+      const t = TOWER_MAP[selectedBuildId];
+      lblTowerInfo.textContent = `Bygger: ${t.name} | Kostnad: ${t.cost}g | Atk: ${t.atk} | DmgType: ${t.dmgType}${t.air ? ' | Anti-Air' : ''}${t.req ? ` | Kräver: ${TOWER_MAP[t.req].name}` : ''}`;
+      btnSell.classList.add('hidden');
+    } else {
+      lblTowerInfo.textContent = `Valt: ${selectedTower.name} | Dmg ${selectedTower.dmg} | ${selectedTower.atk}/${selectedTower.dmgType}`;
+      btnSell.classList.toggle('hidden', !!selectedTower.base);
+    }
+  }
+
+  function resetGame(toMenu = false) {
+    towers.clear(); enemies = []; projectiles = []; spawnQueue = [];
+    selectedTower = null; baseBuilt = false; baseTier = 1;
+    shieldTimer = 0; shieldCD = 0; wave = 0; waveKillGold = 0; lastBonus = 0;
+    selectedBuildId = 'base_hq';
+    btnUpgradeBase.disabled = true; btnUpgradeBase.textContent = 'Uppgradera Bas (T2: 120g)';
+    btnShield.disabled = true;
+    initMap();
+    gameOverOverlay.classList.add('hidden');
+    minigameOverlay.classList.add('hidden');
+    if (toMenu) {
+      state = 'START';
+      startOverlay.classList.remove('hidden');
+    } else {
+      startGame();
+    }
+  }
+
+  function startGame() {
+    startOverlay.classList.add('hidden');
+    gold = difficulty === 'easy' ? 800 : (difficulty === 'impossible' ? 500 : 650);
+    lives = difficulty === 'easy' ? 40 : (difficulty === 'impossible' ? 20 : 30);
+    renderBuildButtons();
+    updateTowerInfo();
+    state = 'BUILD';
+    buildTimer = 5.0;
+  }
+
+  function wc3EnemyInfo(w, isBoss, isFlying) {
+    if (isBoss) return { type: w % 10 === 0 ? 'Pit Lord' : 'Dreadlord', armorType: 'Hero', armor: 8 + w * 0.4, speed: 52, color: '#d92638' };
+    if (isFlying) return { type: w >= 20 ? 'Frost Wyrm' : 'Gargoyle', armorType: 'Light', armor: 3 + w * 0.2, speed: 76, color: '#80e5ff' };
+    const list = [
+      { type: 'Footman',     armorType: 'Heavy',     armor: 4, speed: 72, color: '#4073d9' },
+      { type: 'Grunt',       armorType: 'Heavy',     armor: 5, speed: 68, color: '#40a633' },
+      { type: 'Ghoul',       armorType: 'Unarmored', armor: 1, speed: 96, color: '#808c80' },
+      { type: 'Crypt Fiend', armorType: 'Medium',    armor: 3, speed: 76, color: '#664794' },
+      { type: 'Abomination', armorType: 'Fortified', armor: 7, speed: 56, color: '#947057' }
+    ];
+    const p = { ...list[w % list.length] };
+    p.armor += w * 0.25;
+    return p;
+  }
+
+  function startNextWave() {
+    wave++;
+    waveKillGold = 0;
+    state = 'WAVE';
+    spawnQueue = [];
+    const isBoss = wave % 5 === 0;
+    const isFlying = wave % 4 === 0 && !isBoss;
+    const info = wc3EnemyInfo(wave, isBoss, isFlying);
+    const count = isBoss ? 2 : (12 + wave * 2);
+    const diffMult = difficulty === 'easy' ? 0.8 : (difficulty === 'impossible' ? 1.4 : 1.0);
+    const hp = 65 * Math.pow(1.16, wave) * diffMult * (isBoss ? 7.5 : 1.0);
+    const reward = Math.floor(5 + wave * 0.8) * (isBoss ? 10 : 1);
+    for (let i = 0; i < count; i++) {
+      spawnQueue.push({
+        side: i % 2 === 0 ? 'L' : 'R',
+        ...info, hp, maxHp: hp, flying: isFlying, boss: isBoss, reward
+      });
+    }
+  }
+
+  function calcWC3Damage(baseDmg, atkType, dmgType, enemy) {
+    const mult = (ATK_VS_ARMOR[atkType] && ATK_VS_ARMOR[atkType][enemy.armorType]) ?? 1.0;
+    let final = baseDmg * mult;
+    if (dmgType === 'Normal') {
+      const red = (enemy.armor * 0.06) / (1 + enemy.armor * 0.06);
+      final *= (1 - red);
+    } else if (dmgType === 'Magic' && enemy.armorType === 'Hero') {
+      final *= 0.7;
+    }
+    return Math.max(1, final);
+  }
+
+  function placeTower(gx, gy) {
+    if (!inBounds(gx, gy)) return;
+    const k = key(gx, gy);
+    if (towers.has(k)) {
+      selectedTower = towers.get(k);
+      updateTowerInfo();
+      return;
+    }
+    if (grid[gx][gy] !== 1 && grid[gx][gy] !== 2) return;
+    const td = TOWER_MAP[selectedBuildId];
+    if (td.base && baseBuilt) return;
+    if (!td.base && !baseBuilt && !td.wall) {
+      lblTowerInfo.textContent = 'Placera ut din Byggarbas (T1) på spelplanen först!';
+      return;
+    }
+    if (td.tier > baseTier) {
+      lblTowerInfo.textContent = `Uppgradera din Bas till Tier ${td.tier} först!`;
+      return;
+    }
+    if (!hasTower(td.req)) {
+      lblTowerInfo.textContent = `Kräver ${TOWER_MAP[td.req].name} byggt på banan!`;
+      return;
+    }
+    if (gold < td.cost) return;
+
+    const prev = grid[gx][gy];
+    grid[gx][gy] = 3;
+    if (!recalcPaths()) {
+      grid[gx][gy] = prev;
+      recalcPaths();
+      return;
+    }
+
+    gold -= td.cost;
+    const inst = { ...td, gx, gy, cd: 0 };
+    towers.set(k, inst);
+    selectedTower = inst;
+    if (td.base) {
+      baseBuilt = true;
+      btnUpgradeBase.disabled = false;
+      btnShield.disabled = false;
+      selectedBuildId = 't1_guard';
+      renderBuildButtons();
+    }
+    updateTowerInfo();
+  }
+
+  // --- INPUT ---
+  window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+  window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+  window.addEventListener('contextmenu', e => e.preventDefault());
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    camZoom = Math.max(0.2, Math.min(2.2, camZoom * (e.deltaY < 0 ? 1.12 : 0.89)));
+  }, { passive: false });
+
+  canvas.addEventListener('mousedown', e => {
+    if (e.button === 1 || e.button === 2) {
+      dragging = true;
+      dragStart = { x: e.clientX, y: e.clientY };
+      camStart = { x: camX, y: camY };
+    } else if (e.button === 0 && (state === 'BUILD' || state === 'WAVE')) {
+      placeTower(hover.x, hover.y);
+    }
+  });
+  window.addEventListener('mouseup', () => dragging = false);
+  window.addEventListener('mousemove', e => {
+    if (dragging) {
+      camX = camStart.x - (e.clientX - dragStart.x) / camZoom;
+      camY = camStart.y - (e.clientY - dragStart.y) / camZoom;
+    }
+    const wx = (e.clientX - canvas.width / 2) / camZoom + camX;
+    const wy = (e.clientY - canvas.height / 2) / camZoom + camY;
+    hover = { x: Math.floor(wx / TILE), y: Math.floor(wy / TILE) };
+  });
+
+  // UI Handlers
+  document.querySelectorAll('#diffBtns button').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#diffBtns button').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      difficulty = btn.dataset.diff;
+    };
+  });
+  const builderBtns = document.getElementById('builderBtns');
+  BUILDERS.forEach(b => {
+    const btn = document.createElement('button');
+    btn.textContent = b.name;
+    if (b.id === selectedBuilder) btn.classList.add('selected');
+    btn.onclick = () => {
+      builderBtns.querySelectorAll('button').forEach(x => x.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedBuilder = b.id;
+    };
+    builderBtns.appendChild(btn);
+  });
+  document.getElementById('btnStartGame').onclick = startGame;
+  document.getElementById('btnRetry').onclick = () => resetGame(false);
+  document.getElementById('btnQuitMenu').onclick = () => resetGame(true);
+
+  btnUpgradeBase.onclick = () => {
+    if (!baseBuilt || baseTier >= 3) return;
+    const cost = baseTier === 1 ? 120 : 260;
+    if (gold < cost) return;
+    gold -= cost; baseTier++;
+    btnUpgradeBase.textContent = baseTier === 3 ? 'Bas Max (T3)' : 'Uppgradera Bas (T3: 260g)';
+    btnUpgradeBase.disabled = baseTier === 3;
+    renderBuildButtons();
+  };
+  btnShield.onclick = () => {
+    if (!baseBuilt || shieldCD > 0) return;
+    shieldTimer = 5.0; shieldCD = 15.0;
+  };
+  btnSell.onclick = () => {
+    if (!selectedTower || selectedTower.base) return;
+    gold += selectedTower.cost;
+    towers.delete(key(selectedTower.gx, selectedTower.gy));
+    grid[selectedTower.gx][selectedTower.gy] = 1;
+    selectedTower = null;
+    recalcPaths();
+    updateTowerInfo();
+  };
+
+  // Minispel handlers
+  document.getElementById('btnMgStart').onclick = () => {
+    state = 'MG_ACTIVE'; mgTimer = 10.0; mgScore = 0;
+    mgArea.classList.remove('hidden');
+    moveMgTarget();
+  };
+  document.getElementById('btnMgSkip').onclick = () => {
+    minigameOverlay.classList.add('hidden');
+    mgArea.classList.add('hidden');
+    state = 'BUILD'; buildTimer = 5.0;
+  };
+  mgTarget.onclick = () => {
+    if (state !== 'MG_ACTIVE') return;
+    mgScore++; moveMgTarget();
+  };
+  function moveMgTarget() {
+    mgTarget.style.left = (10 + Math.random() * (mgArea.clientWidth - 80)) + 'px';
+    mgTarget.style.top = (10 + Math.random() * (mgArea.clientHeight - 45)) + 'px';
+  }
+
+  // --- MAIN LOOP ---
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    timeElapsed += dt;
+
+    if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    // Camera pan
+    const panSpeed = 680 / camZoom;
+    if (keys['w'] || keys['arrowup']) camY -= panSpeed * dt;
+    if (keys['s'] || keys['arrowdown']) camY += panSpeed * dt;
+    if (keys['a'] || keys['arrowleft']) camX -= panSpeed * dt;
+    if (keys['d'] || keys['arrowright']) camX += panSpeed * dt;
+
+    if (shieldTimer > 0) shieldTimer = Math.max(0, shieldTimer - dt);
+    if (shieldCD > 0) shieldCD = Math.max(0, shieldCD - dt);
+
+    if (state === 'BUILD') {
+      buildTimer -= dt;
+      if (buildTimer <= 0) startNextWave();
+    } else if (state === 'WAVE') {
+      // Spawn
+      if (spawnQueue.length) {
+        spawnCD -= dt;
+        if (spawnCD <= 0) {
+          spawnCD = 0.55;
+          const d = spawnQueue.shift();
+          const isL = d.side === 'L';
+          const sp = g2w(isL ? SPAWN_L.x : SPAWN_R.x, isL ? SPAWN_L.y : SPAWN_R.y);
+          enemies.push({
+            ...d, x: sp.x, y: sp.y, slowT: 0, slowF: 0,
+            wps: isL ? WAYPOINTS_L : WAYPOINTS_R, wpIdx: 0,
+            path: isL ? pathL : pathR, pIdx: 0
+          });
+        }
+      }
+      // Move enemies
+      const cw = g2w(CASTLE.x, CASTLE.y);
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        if (e.slowT > 0) e.slowT -= dt; else e.slowF = 0;
+        const spd = e.speed * (1 - e.slowF);
+        let tgt = cw;
+        if (e.flying) {
+          if (e.wpIdx < e.wps.length) {
+            tgt = g2w(e.wps[e.wpIdx].x, e.wps[e.wpIdx].y);
+            if (Math.hypot(e.x - tgt.x, e.y - tgt.y) < 12) e.wpIdx++;
+          }
+        } else {
+          if (e.pIdx < e.path.length) {
+            tgt = g2w(e.path[e.pIdx].x, e.path[e.pIdx].y);
+            if (Math.hypot(e.x - tgt.x, e.y - tgt.y) < 10) e.pIdx++;
+          }
+        }
+        const dx = tgt.x - e.x, dy = tgt.y - e.y, dist = Math.hypot(dx, dy);
+        if (dist > 1) { e.x += (dx / dist) * spd * dt; e.y += (dy / dist) * spd * dt; }
+        if (Math.hypot(e.x - cw.x, e.y - cw.y) < TILE * 1.8) {
+          lives -= e.boss ? 3 : 1;
+          enemies.splice(i, 1);
+          if (lives <= 0) {
+            lives = 0; state = 'GAMEOVER';
+            document.getElementById('goTitle').textContent = 'GAME OVER';
+            document.getElementById('goMsg').textContent = `Slottet föll på våg ${wave} av ${maxWaves}.`;
+            gameOverOverlay.classList.remove('hidden');
+          }
+        }
+      }
+      // Towers fire
+      for (const t of towers.values()) {
+        if (t.wall) continue;
+        t.cd -= dt;
+        if (t.cd > 0) continue;
+        const tp = g2w(t.gx, t.gy);
+        let best = null, bd = t.rng;
+        for (const e of enemies) {
+          if (e.flying && !t.air) continue;
+          const d = Math.hypot(e.x - tp.x, e.y - tp.y);
+          if (d <= bd) { bd = d; best = e; }
+        }
+        if (best) {
+          t.cd = 1 / t.spd;
+          const critDmg = Math.random() < t.crit ? t.dmg * 2 : t.dmg;
+          projectiles.push({ x: tp.x, y: tp.y, target: best, dmg: critDmg, splash: t.splash, slow: t.slow, atk: t.atk, dmgType: t.dmgType, color: t.color });
+        }
+      }
+      // Projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        if (!enemies.includes(p.target)) { projectiles.splice(i, 1); continue; }
+        const dx = p.target.x - p.x, dy = p.target.y - p.y, d = Math.hypot(dx, dy);
+        if (d < 12) {
+          for (let j = enemies.length - 1; j >= 0; j--) {
+            const e = enemies[j];
+            if (e === p.target || (p.splash > 0 && Math.hypot(e.x - p.target.x, e.y - p.target.y) <= p.splash)) {
+              e.hp -= calcWC3Damage(p.dmg, p.atk, p.dmgType, e);
+              if (p.slow > 0) { e.slowF = Math.max(e.slowF, p.slow); e.slowT = 2.5; }
+              if (e.hp <= 0) { gold += e.reward; waveKillGold += e.reward; enemies.splice(j, 1); }
+            }
+          }
+          projectiles.splice(i, 1);
+        } else {
+          p.x += (dx / d) * 540 * dt;
+          p.y += (dy / d) * 540 * dt;
+        }
+      }
+      // Wave cleared
+      if (!spawnQueue.length && !enemies.length && state === 'WAVE') {
+        lastBonus = Math.round(waveKillGold * 0.30);
+        gold += lastBonus;
+        if (wave >= maxWaves) {
+          state = 'VICTORY';
+          document.getElementById('goTitle').textContent = 'SEGER!';
+          document.getElementById('goMsg').textContent = `Du klarade alla ${maxWaves} vågor!`;
+          gameOverOverlay.classList.remove('hidden');
+        } else if (wave % 3 === 0) {
+          const mgs = ['Fish Hunt', 'Water the Critters', 'Arena Rifle Shootout', 'Magic Tree Bonus'];
+          mgName = mgs[Math.floor(wave / 3) % mgs.length];
+          document.getElementById('mgTitle').textContent = mgName;
+          document.getElementById('mgStatus').textContent = `30% vågbonus: +${lastBonus}g! Klicka på målet för extra guld.`;
+          minigameOverlay.classList.remove('hidden');
+          mgArea.classList.add('hidden');
+          state = 'MG_OFFER';
+        } else {
+          state = 'BUILD';
+          buildTimer = 5.0;
+        }
+      }
+    } else if (state === 'MG_ACTIVE') {
+      mgTimer -= dt;
+      document.getElementById('mgStatus').textContent = `Tid kvar: ${Math.max(0, mgTimer).toFixed(1)}s | Poäng: ${mgScore} (+${mgScore * 15}g)`;
+      if (mgTimer <= 0) {
+        gold += mgScore * 15;
+        minigameOverlay.classList.add('hidden');
+        mgArea.classList.add('hidden');
+        state = 'BUILD'; buildTimer = 5.0;
+      }
+    }
+
+    // Update HUD
+    lblGold.textContent = `Guld: ${gold}`;
+    lblLives.textContent = `Liv: ${lives}`;
+    lblWave.textContent = `Våg: ${wave} / ${maxWaves}`;
+    lblBaseTier.textContent = baseBuilt ? `Bas: Tier ${baseTier}` : 'Bas: Ej byggd';
+    if (shieldTimer > 0) { btnShield.textContent = `SKÖLD AKTIV (${shieldTimer.toFixed(1)}s)`; btnShield.disabled = true; }
+    else if (shieldCD > 0) { btnShield.textContent = `Sköld CD (${shieldCD.toFixed(1)}s)`; btnShield.disabled = true; }
+    else { btnShield.textContent = 'Sköld: Torn-osårbarhet (5s)'; btnShield.disabled = !baseBuilt; }
+    lblWaveStatus.textContent = state === 'BUILD' ? `Nästa våg om ${Math.max(0, buildTimer).toFixed(1)}s | 30% bonus: +${lastBonus}g` :
+      (state === 'WAVE' ? `Monster kvar: ${enemies.length + spawnQueue.length}` : 'Redo');
+
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function draw() {
+    ctx.fillStyle = '#0d1017';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(camZoom, camZoom);
+    ctx.translate(-camX, -camY);
+
+    // Grid
+    for (let x = 0; x < GRID_W; x++) {
+      for (let y = 0; y < GRID_H; y++) {
+        const v = grid[x][y];
+        if (v === 0) continue;
+        if (v === 1 || v === 3) ctx.fillStyle = (x + y) % 2 === 0 ? '#343944' : '#2c313b';
+        else if (v === 2) ctx.fillStyle = '#4a4038';
+        else if (v === 4) ctx.fillStyle = y < MID_Y ? '#a83232' : '#d9b336';
+        ctx.fillRect(x * TILE, y * TILE, TILE - 1, TILE - 1);
+      }
+    }
+
+    // Waypoint lines (green)
+    [WAYPOINTS_L, WAYPOINTS_R].forEach(wps => {
+      ctx.strokeStyle = 'rgba(40, 230, 100, 0.55)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      wps.forEach((wp, i) => {
+        const p = g2w(wp.x, wp.y);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+    });
+
+    // Castle
+    const cw = g2w(CASTLE.x, CASTLE.y);
+    ctx.fillStyle = '#d1ad38';
+    ctx.fillRect(cw.x - TILE * 2.5, cw.y - TILE * 2, TILE * 5, TILE * 4);
+    ctx.fillStyle = '#4b453c';
+    ctx.fillRect(cw.x - TILE * 2, cw.y - TILE * 1.5, TILE * 4, TILE * 3);
+
+    // Hover
+    if (inBounds(hover.x, hover.y) && (grid[hover.x][hover.y] === 1 || grid[hover.x][hover.y] === 2)) {
+      ctx.fillStyle = 'rgba(60, 255, 100, 0.35)';
+      ctx.fillRect(hover.x * TILE, hover.y * TILE, TILE, TILE);
+    }
+
+    // Towers & Shield
+    for (const t of towers.values()) {
+      const p = g2w(t.gx, t.gy);
+      ctx.fillStyle = t.color;
+      if (t.base) {
+        ctx.fillRect(p.x - 14, p.y - 14, 28, 28);
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 10, p.y - 10, 20, 20);
+      } else if (t.wall) {
+        ctx.fillRect(p.x - 11, p.y - 11, 22, 22);
+      } else {
+        ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill();
+      }
+      if (shieldTimer > 0) {
+        ctx.fillStyle = 'rgba(70, 220, 255, 0.32)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 18, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // Enemies
+    for (const e of enemies) {
+      let ey = e.y;
+      const r = e.boss ? 15 : 10;
+      if (e.flying) {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); ctx.arc(e.x, e.y + 12, r * 0.7, 0, Math.PI * 2); ctx.fill();
+        ey += Math.sin(timeElapsed * 8) * 2 - 10;
+      }
+      ctx.fillStyle = e.color;
+      ctx.beginPath(); ctx.arc(e.x, ey, r, 0, Math.PI * 2); ctx.fill();
+      const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
+      ctx.fillStyle = '#111'; ctx.fillRect(e.x - 12, ey - r - 7, 24, 4);
+      ctx.fillStyle = e.boss ? '#ff3333' : '#33e633'; ctx.fillRect(e.x - 12, ey - r - 7, 24 * ratio, 4);
+    }
+
+    // Projectiles
+    for (const p of projectiles) {
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  initMap();
+  renderBuildButtons();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

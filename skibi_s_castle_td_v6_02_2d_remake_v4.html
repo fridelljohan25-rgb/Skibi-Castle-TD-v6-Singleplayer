@@ -1,0 +1,2354 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Skibi's Castle TD v6.02 - 2D Remake (v4)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: #0d1017;
+    color: #e6ecf5;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+  #gameCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    cursor: crosshair;
+  }
+  #gameCanvas.targeting {
+    cursor: cell;
+  }
+
+  /* Minimap */
+  #minimapWrap {
+    position: fixed;
+    right: 14px;
+    bottom: 118px;
+    background: rgba(12, 16, 24, 0.92);
+    border: 1px solid #3c4d70;
+    border-radius: 8px;
+    padding: 6px;
+    z-index: 15;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+  }
+  #minimapLabel {
+    font-size: 11px;
+    color: #94a3b8;
+    margin-bottom: 4px;
+    text-align: center;
+    letter-spacing: 0.04em;
+  }
+  #minimapCanvas {
+    display: block;
+    background: #090c12;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+
+  /* Topp-HUD */
+  #topHud {
+    position: fixed; top: 0; left: 0; right: 0;
+    background: rgba(15, 19, 28, 0.94);
+    border-bottom: 1px solid #2c3548;
+    padding: 7px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap;
+    z-index: 10;
+    font-size: 13px;
+  }
+  #topHud .group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .pill {
+    background: #1b2232;
+    border: 1px solid #2f3b54;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .gold { color: #ffd166; }
+  .lives { color: #ff6b6b; }
+  .wave { color: #7cc4ff; }
+  .modPill {
+    background: #2b1d2e;
+    border: 1px solid #7a4285;
+    color: #f3c4ff;
+    padding: 4px 9px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  button {
+    background: #253047;
+    color: #eef3fb;
+    border: 1px solid #3c4d70;
+    border-radius: 6px;
+    padding: 5px 10px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 12px;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+  }
+  button:hover:not(:disabled) { background: #31405e; border-color: #6382bd; }
+  button:active:not(:disabled) { transform: scale(0.97); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: #c89b2b; color: #111; border-color: #f0c954; }
+  button.primary:hover:not(:disabled) { background: #dfb23c; }
+  button.stunBtn { background: #6b2d8c; border-color: #c77dff; color: #fff; }
+  button.stunBtn.active { background: #9d4edd; box-shadow: 0 0 12px rgba(199, 125, 255, 0.7); }
+  button.shieldBtn { background: #1e6091; border-color: #48cae4; color: #fff; }
+  button.healBtn { background: #1b7a46; border-color: #52b788; color: #fff; }
+  button.upgradeBtn { background: #2d6a4f; border-color: #74c69d; color: #fff; }
+  button.danger { background: #8c2323; border-color: #d94c4c; color: #fff; }
+
+  /* Botten-HUD */
+  #bottomHud {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(15, 19, 28, 0.95);
+    border-top: 1px solid #2c3548;
+    padding: 8px 12px;
+    display: flex; flex-direction: column; gap: 6px;
+    z-index: 10;
+  }
+  #towerInfoRow {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 12.5px; color: #cbd5e1;
+    flex-wrap: wrap;
+    min-height: 28px;
+  }
+  #lblTowerInfo {
+    line-height: 1.35;
+    flex: 1;
+    min-width: 260px;
+  }
+  #buildRow {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+  }
+  .towerBtn {
+    display: flex; align-items: center; gap: 6px;
+    white-space: nowrap; font-size: 12px; padding: 6px 10px;
+  }
+  .towerBtn.active { border-color: #ffd166; background: #3a3420; }
+  .swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .tierTag {
+    font-size: 10px;
+    padding: 1px 4px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.12);
+    color: #ffd166;
+  }
+
+  /* Overlays */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(7, 9, 14, 0.85);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 30;
+  }
+  .panel {
+    background: #141925;
+    border: 1px solid #35415c;
+    border-radius: 12px;
+    padding: 22px;
+    width: min(640px, 94vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.65);
+  }
+  .panel h1 { font-size: 22px; color: #ffd166; margin-bottom: 6px; }
+  .panel p { font-size: 13px; color: #aab6cb; margin-bottom: 12px; line-height: 1.45; }
+  .sectionLabel { font-size: 12px; text-transform: uppercase; color: #8ea0bf; margin: 12px 0 6px; letter-spacing: 0.05em; }
+  .gridBtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+  .gridBtns button { padding: 9px 10px; text-align: left; }
+  .gridBtns button.selected { border-color: #ffd166; background: #3a3320; color: #ffd166; }
+  .raceDesc { display: block; font-size: 11px; font-weight: 400; color: #9fb0cc; margin-top: 3px; }
+  .hidden { display: none !important; }
+
+  /* Minigame */
+  #mgArea {
+    position: relative;
+    height: 180px;
+    background: #0c1018;
+    border: 1px solid #2d3952;
+    border-radius: 8px;
+    margin: 10px 0;
+    overflow: hidden;
+  }
+  #mgTarget {
+    position: absolute;
+    padding: 6px 10px;
+    background: #ffd166;
+    color: #111;
+    border-radius: 999px;
+    font-weight: 800;
+    border: 2px solid #fff;
+    cursor: pointer;
+  }
+
+  /* Toast-meddelande */
+  #toast {
+    position: fixed;
+    top: 58px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 25, 37, 0.96);
+    border: 1px solid #ffd166;
+    color: #ffd166;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    z-index: 25;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="toast"></div>
+
+<!-- Minimap -->
+<div id="minimapWrap">
+  <div id="minimapLabel">MINIMAP (Klicka/Dra)</div>
+  <canvas id="minimapCanvas" width="180" height="140"></canvas>
+</div>
+
+<!-- Topp-HUD -->
+<div id="topHud">
+  <div class="group">
+    <span class="pill gold" id="lblGold">Guld: 280</span>
+    <span class="pill lives" id="lblLives">Liv: 25</span>
+    <span class="pill wave" id="lblWave">Våg: 0 / 45</span>
+    <span class="pill" id="lblBaseTier">Bas: Ej byggd</span>
+    <span class="modPill hidden" id="lblWaveMods"></span>
+  </div>
+  <div class="group">
+    <span id="lblWaveStatus" style="font-size:12.5px;color:#cbd5e1;">Väntar på start...</span>
+    <button id="btnUpgradeBase" disabled>Uppgradera Bas (T2: 750g)</button>
+    <button id="btnGlobalStun" class="stunBtn" disabled title="Klicka och välj ett monster att stunna i 5s">1: Stun (5s)</button>
+    <button id="btnGlobalInvuln" class="shieldBtn" disabled title="Gör alla torn osårbara i 5s">2: Osårbar (5s)</button>
+    <button id="btnGlobalHeal" class="healBtn" disabled title="Helar alla torn till 100% HP">3: Hela Torn</button>
+  </div>
+</div>
+
+<!-- Botten-HUD -->
+<div id="bottomHud">
+  <div id="towerInfoRow">
+    <div id="lblTowerInfo">Placera ut din Byggarbas (T1) för att låsa upp torn.</div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <button id="btnUpgradeTower" class="upgradeBtn hidden">Uppgradera (Lv 2)</button>
+      <button id="btnSell" class="danger hidden">Sälj (100%)</button>
+      <span style="font-size:11.5px;color:#94a3b8;">Drag/WASD = Pan • Scroll = Zoom • Lv 2 torn ser Osynliga</span>
+    </div>
+  </div>
+  <div id="buildRow"></div>
+</div>
+
+<!-- Startskärm -->
+<div id="startOverlay" class="overlay">
+  <div class="panel">
+    <h1>SKIBI'S CASTLE TD v6.02 (2D Remake v4)</h1>
+    <p>Uppdaterad med stram ekonomi (Bas T2 efter våg 10, T3 efter våg 20), tåligare monster med högre armor-skalning, 4 unika raser (9 torn per ras), 3 globala bas-effekter och alla specialvågor.</p>
+
+    <div class="sectionLabel">1. Välj Svårighetsgrad</div>
+    <div class="gridBtns" id="diffBtns">
+      <button data-diff="easy"><strong>Easy</strong><span class="raceDesc">360g, 35 liv, 85% monster-HP</span></button>
+      <button data-diff="normal" class="selected"><strong>Normal</strong><span class="raceDesc">280g, 25 liv, standard balans</span></button>
+      <button data-diff="impossible"><strong>Impossible</strong><span class="raceDesc">220g, 15 liv, +35% monster-HP</span></button>
+    </div>
+
+    <div class="sectionLabel">2. Välj Ras (9 unika torn per ras)</div>
+    <div class="gridBtns" id="builderBtns"></div>
+
+    <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+      <button id="btnStartGame" class="primary" style="font-size:15px;padding:10px 22px;">STARTA SPELET</button>
+    </div>
+  </div>
+</div>
+
+<!-- Game Over / Victory -->
+<div id="gameOverOverlay" class="overlay hidden">
+  <div class="panel" style="text-align:center;">
+    <h1 id="goTitle">GAME OVER</h1>
+    <p id="goMsg">Slottet har fallit.</p>
+    <div style="display:flex;justify-content:center;gap:10px;margin-top:14px;">
+      <button id="btnRetry" class="primary">Försök igen</button>
+      <button id="btnQuitMenu">Till startmenyn</button>
+    </div>
+  </div>
+</div>
+
+<!-- Minispel -->
+<div id="minigameOverlay" class="overlay hidden">
+  <div class="panel">
+    <h1 id="mgTitle">Minispel</h1>
+    <p id="mgStatus">Träffa målet för bonusguld (+6g/träff, max 60g) innan 5-sekundersnedräkningen startar!</p>
+    <div id="mgArea" class="hidden">
+      <button id="mgTarget">+6g</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:10px;">
+      <button id="btnMgStart" class="primary">Spela Minispel</button>
+      <button id="btnMgSkip">Hoppa över (5s till våg)</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const mmCanvas = document.getElementById('minimapCanvas');
+  const mmCtx = mmCanvas.getContext('2d');
+
+  // =========================================================================
+  // 1. KARTA & KORRIDORER (Exakt bevarad nedkortad layout)
+  // =========================================================================
+  const TILE = 32;
+  const CORRIDOR = 11; // 5 byggbara | 1 monsterlinje | 5 byggbara
+  const HALF = 5;
+
+  const SIDE_SPAWN_LEN = 12;
+  const MID_GAP_HALF = 12;
+  const VERT_ARM_LEN = 20;
+  const CASTLE_CORRIDOR_LEN = 16;
+
+  const GRID_W = SIDE_SPAWN_LEN + CORRIDOR + MID_GAP_HALF + 1 + MID_GAP_HALF + CORRIDOR + SIDE_SPAWN_LEN;
+  const GRID_H = 3 + CORRIDOR + VERT_ARM_LEN + CORRIDOR + CASTLE_CORRIDOR_LEN + 5;
+
+  const LEFT_X = SIDE_SPAWN_LEN + HALF;
+  const CENTER_X = Math.floor(GRID_W / 2);
+  const RIGHT_X = GRID_W - SIDE_SPAWN_LEN - HALF - 1;
+
+  const TOP_Y = 3 + HALF;
+  const MID_Y = TOP_Y + CORRIDOR + VERT_ARM_LEN;
+  const CASTLE_Y = MID_Y + CASTLE_CORRIDOR_LEN + HALF;
+
+  const SPAWN_L = { x: 1, y: TOP_Y };
+  const SPAWN_R = { x: GRID_W - 2, y: TOP_Y };
+  const CASTLE = { x: CENTER_X, y: CASTLE_Y };
+
+  const WAYPOINTS_L = [SPAWN_L, { x: LEFT_X, y: TOP_Y }, { x: LEFT_X, y: MID_Y }, { x: CENTER_X, y: MID_Y }, CASTLE];
+  const WAYPOINTS_R = [SPAWN_R, { x: RIGHT_X, y: TOP_Y }, { x: RIGHT_X, y: MID_Y }, { x: CENTER_X, y: MID_Y }, CASTLE];
+
+  let grid = [];
+  let pathL = [], pathR = [];
+
+  // =========================================================================
+  // 2. WC3 DAMAGE VS ARMOR MATRIX
+  // =========================================================================
+  const ATK_VS_ARMOR = {
+    Normal:   { Unarmored: 1.0, Light: 1.0,  Medium: 1.5,  Heavy: 1.0,  Fortified: 0.7,  Hero: 0.5, Divine: 0.05 },
+    Piercing: { Unarmored: 1.5, Light: 2.0,  Medium: 0.75, Heavy: 1.0,  Fortified: 0.35, Hero: 0.5, Divine: 0.05 },
+    Magic:    { Unarmored: 1.0, Light: 1.25, Medium: 0.75, Heavy: 2.0,  Fortified: 0.35, Hero: 0.5, Divine: 0.05 },
+    Siege:    { Unarmored: 1.5, Light: 1.0,  Medium: 1.0,  Heavy: 1.0,  Fortified: 1.5,  Hero: 0.5, Divine: 0.05 },
+    Hero:     { Unarmored: 1.0, Light: 1.0,  Medium: 1.0,  Heavy: 1.0,  Fortified: 0.5,  Hero: 1.0, Divine: 0.05 },
+    Chaos:    { Unarmored: 1.0, Light: 1.0,  Medium: 1.0,  Heavy: 1.0,  Fortified: 1.0,  Hero: 1.0, Divine: 1.0 }
+  };
+
+  // =========================================================================
+  // 3. FYRA RASER & 9 UNIKA TORN PER RAS
+  // =========================================================================
+  const RACES = [
+    { id: 'royal',    name: 'Royal',    color: '#f2cc40', desc: 'WC3 Heroes • Hero-damage, unika auror & magiska effekter' },
+    { id: 'military', name: 'Military', color: '#73a666', desc: 'Melee-experter • 300% atk-hastighet, slår flygande, frost & stun' },
+    { id: 'shadow',   name: 'Shadow',   color: '#9d6bff', desc: 'Poison-experter • Stackande 0.5% max-HP/s gift & tung slow' },
+    { id: 'antiair',  name: 'Anti Air', color: '#38bdf8', desc: 'Lång räckvidd, 2x atk-hastighet • Kedjeblixt, Nova-slow & Crit' }
+  ];
+
+  const COMMON_TOWERS = [
+    {
+      id: 'base_hq', name: 'Byggarbas (T1)', cost: 0, tier: 1,
+      dmg: 0, spd: 0, rng: 0, hp: 650, armor: 6,
+      atk: 'Normal', dmgType: 'Normal', air: false, wall: true, base: true, req: '',
+      color: '#f5d74d', desc: 'Låser upp torn & 3 globala bas-effekter. Uppgraderas till T2 & T3.'
+    },
+    {
+      id: 'wall_maze', name: 'Murtorn', cost: 5, tier: 1,
+      dmg: 0, spd: 0, rng: 0, hp: 180, armor: 4,
+      atk: 'Normal', dmgType: 'Normal', air: false, wall: true, base: false, req: '',
+      color: '#858a94', desc: 'Billig mur för att bygga labyrint (maze).'
+    }
+  ];
+
+  const RACE_TOWERS = {
+    // --- SHADOW (Poison-experter) ---
+    shadow: [
+      // Tier 1 (Slow 15% i 10s, Poison 0.5% maxHP/s i 12s)
+      {
+        id: 'sh_t1_dart', name: 'Venom Dart', cost: 48, upgCost: 62, tier: 1,
+        dmg: 20, spd: 1.65, rng: 220, hp: 230, armor: 3,
+        atk: 'Piercing', dmgType: 'Magic', air: true, req: '', color: '#6ee7b7',
+        raceType: 'shadow', poisonSlow: 0.15,
+        desc: 'Snabbt gifttorn (Air+Mark). Slow 15% (10s) + 0.5% max-HP/s gift (12s). Lv2: 3x3 splash & +10% hastighet.'
+      },
+      {
+        id: 'sh_t1_cauldron', name: 'Plague Cauldron', cost: 62, upgCost: 80, tier: 1,
+        dmg: 32, spd: 1.15, rng: 195, hp: 270, armor: 5,
+        atk: 'Magic', dmgType: 'Magic', air: false, req: '', color: '#34d399',
+        raceType: 'shadow', poisonSlow: 0.15,
+        desc: 'Tungt gifttorn. Slow 15% (10s) + 0.5% max-HP/s gift (12s). Lv2: 3x3 splash & +10% hastighet.'
+      },
+      {
+        id: 'sh_t1_seeker', name: 'Blight Seeker', cost: 56, upgCost: 72, tier: 1,
+        dmg: 24, spd: 1.35, rng: 260, hp: 240, armor: 4,
+        atk: 'Magic', dmgType: 'Magic', air: true, req: '', color: '#a78bfa',
+        raceType: 'shadow', poisonSlow: 0.15,
+        desc: 'Långräckviddigt gifttorn (Air+Mark). Slow 15% (10s) + 0.5% max-HP/s gift. Lv2: 3x3 splash.'
+      },
+      // Tier 2 (Slow 35% i 10s)
+      {
+        id: 'sh_t2_fang', name: 'Shadow Fang', cost: 200, upgCost: 260, tier: 2,
+        dmg: 68, spd: 1.85, rng: 245, hp: 420, armor: 6,
+        atk: 'Piercing', dmgType: 'Magic', air: true, req: 'sh_t1_dart', color: '#10b981',
+        raceType: 'shadow', poisonSlow: 0.35,
+        desc: 'T2 Gift (Air+Mark). Slow 35% (10s) + stackande 0.5% max-HP/s gift. Lv2: 3x3 splash & +10% hastighet.'
+      },
+      {
+        id: 'sh_t2_mortar', name: 'Toxic Mortar', cost: 240, upgCost: 310, tier: 2,
+        dmg: 105, spd: 1.15, rng: 230, hp: 480, armor: 8,
+        atk: 'Siege', dmgType: 'Magic', air: false, req: 'sh_t1_cauldron', color: '#059669',
+        raceType: 'shadow', poisonSlow: 0.35,
+        desc: 'T2 Tungt Gift. Slow 35% (10s) + stackande 0.5% max-HP/s gift. Lv2: 3x3 splash & +10% hastighet.'
+      },
+      {
+        id: 'sh_t2_weaver', name: 'Acid Weaver', cost: 220, upgCost: 285, tier: 2,
+        dmg: 78, spd: 1.5, rng: 280, hp: 440, armor: 7,
+        atk: 'Magic', dmgType: 'Magic', air: true, req: 'sh_t1_seeker', color: '#8b5cf6',
+        raceType: 'shadow', poisonSlow: 0.35,
+        desc: 'T2 Långräckvidd Gift (Air+Mark). Slow 35% (10s) + gift-DoT. Lv2: 3x3 splash & +10% hastighet.'
+      },
+      // Tier 3 (Slow 70% i 10s)
+      {
+        id: 'sh_t3_viper', name: 'Abyssal Viper', cost: 520, upgCost: 660, tier: 3,
+        dmg: 195, spd: 2.1, rng: 270, hp: 740, armor: 10,
+        atk: 'Piercing', dmgType: 'Universal', air: true, req: 'sh_t2_fang', color: '#047857',
+        raceType: 'shadow', poisonSlow: 0.70,
+        desc: 'T3 Gift (Air+Mark). Slow 70% (10s) + stackande 0.5% max-HP/s gift. Lv2: 3x3 splash & +10% hastighet.'
+      },
+      {
+        id: 'sh_t3_rot', name: 'Soul Rot Spire', cost: 640, upgCost: 800, tier: 3,
+        dmg: 275, spd: 1.3, rng: 255, hp: 860, armor: 12,
+        atk: 'Chaos', dmgType: 'Universal', air: true, req: 'sh_t2_mortar', color: '#6d28d9',
+        raceType: 'shadow', poisonSlow: 0.70,
+        desc: 'T3 Tungt Gift (Air+Mark). Slow 70% (10s) + gift-DoT. Lv2: 3x3 splash & +10% hastighet.'
+      },
+      {
+        id: 'sh_t3_lord', name: 'Dread Plague Lord', cost: 580, upgCost: 730, tier: 3,
+        dmg: 225, spd: 1.65, rng: 300, hp: 800, armor: 11,
+        atk: 'Magic', dmgType: 'Universal', air: true, req: 'sh_t2_weaver', color: '#c026d3',
+        raceType: 'shadow', poisonSlow: 0.70,
+        desc: 'T3 Långräckvidd Gift (Air+Mark). Slow 70% (10s) + gift-DoT. Lv2: 3x3 splash & +10% hastighet.'
+      }
+    ],
+
+    // --- MILITARY (Melee-experter: 300% atk-hastighet, +50% skada, slår flygande) ---
+    military: [
+      // Tier 1
+      {
+        id: 'mil_t1_guard', name: 'Barracks Guard', cost: 50, upgCost: 65, tier: 1,
+        dmg: 38, spd: 4.2, rng: 52, hp: 280, armor: 5,
+        atk: 'Normal', dmgType: 'Normal', air: true, req: '', color: '#84cc16',
+        raceType: 'military', meleeSub: 'pure',
+        desc: 'Melee (intilliggande rutor, slår flygande). 300% hastighet, +50% skada, träffar alla på rutan. Lv2: Splash + Crit (25% 2x, 10% 3x).'
+      },
+      {
+        id: 'mil_t1_frost', name: 'Cryo Infantry', cost: 62, upgCost: 80, tier: 1,
+        dmg: 34, spd: 3.9, rng: 52, hp: 270, armor: 5,
+        atk: 'Normal', dmgType: 'Normal', air: true, req: '', color: '#38bdf8',
+        raceType: 'military', meleeSub: 'frost', frostSlow: 0.30,
+        desc: 'Melee-Frost (slår flygande). Saktar ner 30% (3.5s). Lv2: Frost-splash 3x3 + skadesplash + Crit.'
+      },
+      {
+        id: 'mil_t1_stun', name: 'Shock Trooper', cost: 68, upgCost: 88, tier: 1,
+        dmg: 35, spd: 3.8, rng: 52, hp: 280, armor: 5,
+        atk: 'Normal', dmgType: 'Normal', air: true, req: '', color: '#f59e0b',
+        raceType: 'military', meleeSub: 'stun', stunChance: 0.25, stunDur: 1.5,
+        desc: 'Melee-Stun (slår flygande). 25% chans att stunna i 1.5s. Lv2: Splash + Crit (25% 2x, 10% 3x).'
+      },
+      // Tier 2
+      {
+        id: 'mil_t2_vanguard', name: 'Heavy Vanguard', cost: 210, upgCost: 270, tier: 2,
+        dmg: 118, spd: 4.5, rng: 52, hp: 500, armor: 8,
+        atk: 'Normal', dmgType: 'Normal', air: true, req: 'mil_t1_guard', color: '#65a30d',
+        raceType: 'military', meleeSub: 'pure',
+        desc: 'T2 Melee (slår flygande). Extrem slagkraft på intilliggande rutor. Lv2: Splash + Crit (25% 2x, 10% 3x).'
+      },
+      {
+        id: 'mil_t2_frost', name: 'Frost Knight', cost: 235, upgCost: 305, tier: 2,
+        dmg: 105, spd: 4.2, rng: 52, hp: 490, armor: 8,
+        atk: 'Normal', dmgType: 'Normal', air: true, req: 'mil_t1_frost', color: '#0ea5e9',
+        raceType: 'military', meleeSub: 'frost', frostSlow: 0.45,
+        desc: 'T2 Melee-Frost (slår flygande). Saktar ner 45% (4s). Lv2: Frost-splash 3x3 + skadesplash + Crit.'
+      },
+      {
+        id: 'mil_t2_stun', name: 'Concussion Bruiser', cost: 250, upgCost: 325, tier: 2,
+        dmg: 110, spd: 4.0, rng: 52, hp: 520, armor: 8,
+        atk: 'Siege', dmgType: 'Normal', air: true, req: 'mil_t1_stun', color: '#d97706',
+        raceType: 'military', meleeSub: 'stun', stunChance: 0.25, stunDur: 1.5,
+        desc: 'T2 Melee-Stun (slår flygande). 25% chans 1.5s stun. Lv2: Splash + Crit (25% 2x, 10% 3x).'
+      },
+      // Tier 3
+      {
+        id: 'mil_t3_titan', name: 'Titan Berserker', cost: 560, upgCost: 700, tier: 3,
+        dmg: 325, spd: 5.0, rng: 52, hp: 920, armor: 13,
+        atk: 'Chaos', dmgType: 'Universal', air: true, req: 'mil_t2_vanguard', color: '#4d7c0f',
+        raceType: 'military', meleeSub: 'pure',
+        desc: 'T3 Melee (slår flygande). Massiv skada & attackhastighet. Lv2: Splash + Crit (25% 2x, 10% 3x).'
+      },
+      {
+        id: 'mil_t3_frost', name: 'Glacial Juggernaut', cost: 620, upgCost: 775, tier: 3,
+        dmg: 295, spd: 4.6, rng: 52, hp: 900, armor: 14,
+        atk: 'Hero', dmgType: 'Universal', air: true, req: 'mil_t2_frost', color: '#0284c7',
+        raceType: 'military', meleeSub: 'frost', frostSlow: 0.60,
+        desc: 'T3 Melee-Frost (slår flygande). Saktar ner 60% (4.5s). Lv2: Frost-splash 3x3 + skadesplash + Crit.'
+      },
+      {
+        id: 'mil_t3_stun', name: 'Siege Breaker', cost: 650, upgCost: 815, tier: 3,
+        dmg: 305, spd: 4.4, rng: 52, hp: 950, armor: 14,
+        atk: 'Siege', dmgType: 'Universal', air: true, req: 'mil_t2_stun', color: '#b45309',
+        raceType: 'military', meleeSub: 'stun', stunChance: 0.25, stunDur: 1.5,
+        desc: 'T3 Melee-Stun (slår flygande). 25% chans 1.5s stun. Lv2: Splash + Crit (25% 2x, 10% 3x).'
+      }
+    ],
+
+    // --- ANTI AIR (fd Kitsune: Lång range, 2x atk-hastighet, Magic damage) ---
+    antiair: [
+      // Tier 1
+      {
+        id: 'aa_t1_light', name: 'Spark Shrine', cost: 58, upgCost: 75, tier: 1,
+        dmg: 22, spd: 2.6, rng: 270, hp: 225, armor: 3,
+        atk: 'Magic', dmgType: 'Magic', air: true, req: '', color: '#facc15',
+        raceType: 'antiair', aaSub: 'lightning',
+        desc: 'Kedjeblixt (Air+Mark). Träffar 1 + 4 monster (-20% skada/hopp). Hög räckvidd & 2x hastighet.'
+      },
+      {
+        id: 'aa_t1_nova', name: 'Mist Nova', cost: 55, upgCost: 72, tier: 1,
+        dmg: 13, spd: 2.3, rng: 260, hp: 235, armor: 4,
+        atk: 'Magic', dmgType: 'Magic', air: true, req: '', color: '#67e8f9',
+        raceType: 'antiair', aaSub: 'nova', novaSlow: 0.25,
+        desc: 'Nova Slow (Air+Mark). Träffar 3x3 rutor (9 rutor) med måttlig slow (25%).'
+      },
+      {
+        id: 'aa_t1_crit', name: 'Swift Talon', cost: 48, upgCost: 62, tier: 1,
+        dmg: 20, spd: 3.1, rng: 275, hp: 220, armor: 3,
+        atk: 'Magic', dmgType: 'Magic', air: true, req: '', color: '#fb923c',
+        raceType: 'antiair', aaSub: 'crit', critChance: 0.22,
+        desc: 'Critical Strike (Air+Mark). Mycket snabb + 22% Crit (2x). Lv2: Högre crit (38%) + Poison DoT!'
+      },
+      // Tier 2
+      {
+        id: 'aa_t2_light', name: 'Thunder Spire', cost: 225, upgCost: 290, tier: 2,
+        dmg: 72, spd: 3.0, rng: 305, hp: 410, armor: 6,
+        atk: 'Magic', dmgType: 'Magic', air: true, req: 'aa_t1_light', color: '#eab308',
+        raceType: 'antiair', aaSub: 'lightning',
+        desc: 'T2 Kedjeblixt (Air+Mark). Hoppar till 4 extra mål (-20%/hopp). Ökad räckvidd & hastighet.'
+      },
+      {
+        id: 'aa_t2_nova', name: 'Gale Nova', cost: 215, upgCost: 280, tier: 2,
+        dmg: 38, spd: 2.6, rng: 295, hp: 430, armor: 7,
+        atk: 'Magic', dmgType: 'Magic', air: true, req: 'aa_t1_nova', color: '#22d3ee',
+        raceType: 'antiair', aaSub: 'nova', novaSlow: 0.45,
+        desc: 'T2 Nova Slow (Air+Mark). 3x3 rutor AoE med stark slow (45%).'
+      },
+      {
+        id: 'aa_t2_crit', name: 'Razor Wind', cost: 200, upgCost: 260, tier: 2,
+        dmg: 66, spd: 3.6, rng: 310, hp: 400, armor: 6,
+        atk: 'Magic', dmgType: 'Magic', air: true, req: 'aa_t1_crit', color: '#f97316',
+        raceType: 'antiair', aaSub: 'crit', critChance: 0.28,
+        desc: 'T2 Critical Strike (Air+Mark). 28% Crit (2x). Lv2: 45% Crit + Poison DoT!'
+      },
+      // Tier 3
+      {
+        id: 'aa_t3_light', name: 'Tempest Conduit', cost: 590, upgCost: 740, tier: 3,
+        dmg: 210, spd: 3.5, rng: 345, hp: 720, armor: 10,
+        atk: 'Magic', dmgType: 'Magic', air: true, req: 'aa_t2_light', color: '#ca8a04',
+        raceType: 'antiair', aaSub: 'lightning',
+        desc: 'T3 Kedjeblixt (Air+Mark). Extrem räckvidd & hastighet, träffar 5 mål totalt.'
+      },
+      {
+        id: 'aa_t3_nova', name: 'Blizzard Nova', cost: 560, upgCost: 700, tier: 3,
+        dmg: 112, spd: 3.0, rng: 335, hp: 760, armor: 11,
+        atk: 'Magic', dmgType: 'Magic', air: true, req: 'aa_t2_nova', color: '#06b6d4',
+        raceType: 'antiair', aaSub: 'nova', novaSlow: 0.65,
+        desc: 'T3 Nova Slow (Air+Mark). 3x3 rutor AoE med massiv slow (65%).'
+      },
+      {
+        id: 'aa_t3_crit', name: 'Celestial Striker', cost: 530, upgCost: 665, tier: 3,
+        dmg: 190, spd: 4.2, rng: 350, hp: 710, armor: 10,
+        atk: 'Magic', dmgType: 'Magic', air: true, req: 'aa_t2_crit', color: '#ea580c',
+        raceType: 'antiair', aaSub: 'crit', critChance: 0.34,
+        desc: 'T3 Critical Strike (Air+Mark). 34% Crit (2x). Lv2: 52% Crit + Poison DoT!'
+      }
+    ],
+
+    // --- ROYAL (WC3 Heroes — Hero Damage, unika auror & magiska effekter) ---
+    royal: [
+      // Tier 1
+      {
+        id: 'roy_t1_bm', name: 'Windblade Shrine', cost: 62, upgCost: 80, tier: 1,
+        dmg: 30, spd: 2.0, rng: 165, hp: 260, armor: 4,
+        atk: 'Hero', dmgType: 'Normal', air: false, req: '', color: '#f97316',
+        raceType: 'royal', heroId: 'blademaster', auraRadius: 150, critChance: 0.20,
+        desc: 'Blademaster • Aura: +12% atk-hastighet till närliggande torn. Magi: Var 4:e träff studsar spökskugga (75% magisk skada).'
+      },
+      {
+        id: 'roy_t1_kotg', name: 'Grove Spire', cost: 56, upgCost: 72, tier: 1,
+        dmg: 26, spd: 1.45, rng: 215, hp: 250, armor: 4,
+        atk: 'Hero', dmgType: 'Magic', air: true, req: '', color: '#22c55e',
+        raceType: 'royal', heroId: 'kotg', auraRadius: 165,
+        desc: 'Keeper of the Grove • Aura: +10% mottagen skada & -10% fart. Magi: 20% chans rota 1.5s + Natur-DoT.'
+      },
+      {
+        id: 'roy_t1_alch', name: 'Alchemical Vat', cost: 50, upgCost: 65, tier: 1,
+        dmg: 18, spd: 1.35, rng: 205, hp: 265, armor: 5,
+        atk: 'Hero', dmgType: 'Magic', air: true, req: '', color: '#a3e635',
+        raceType: 'royal', heroId: 'alchemist', auraRadius: 165,
+        desc: 'Goblin Alchemist • Aura: -3 Armor på monster. Magi: Acidic Splash (+4% av målets nuvarande HP i magisk skada).'
+      },
+      // Tier 2
+      {
+        id: 'roy_t2_am', name: 'Frostfall Citadel', cost: 230, upgCost: 295, tier: 2,
+        dmg: 92, spd: 1.4, rng: 270, hp: 450, armor: 7,
+        atk: 'Hero', dmgType: 'Magic', air: true, req: 'roy_t1_bm', color: '#60a5fa',
+        raceType: 'royal', heroId: 'archmage', auraRadius: 170,
+        desc: 'Archmage • Aura: +15% kastfrekvens för magi/hero-torn. Magi: Var 3:e attack släpper Blizzard Shard (AoE frost + slow).'
+      },
+      {
+        id: 'roy_t2_lich', name: 'Phylactery Obelisk', cost: 245, upgCost: 315, tier: 2,
+        dmg: 84, spd: 1.35, rng: 245, hp: 440, armor: 7,
+        atk: 'Hero', dmgType: 'Magic', air: true, req: 'roy_t1_kotg', color: '#818cf8',
+        raceType: 'royal', heroId: 'lich', auraRadius: 175,
+        desc: 'Lich • Aura: -20% fart & +15% svaghet mot magi. Magi: Chain Frost Nova (exploderar & hoppar till 4 monster).'
+      },
+      {
+        id: 'roy_t2_naga', name: 'Tidecaller Bastion', cost: 215, upgCost: 280, tier: 2,
+        dmg: 76, spd: 1.75, rng: 260, hp: 460, armor: 7,
+        atk: 'Hero', dmgType: 'Magic', air: true, req: 'roy_t1_alch', color: '#2dd4bf',
+        raceType: 'royal', heroId: 'naga', auraRadius: 175,
+        desc: 'Naga Sea Witch • Aura: +150 räckvidd till närliggande torn. Magi: Forked Arc (träffar 4 mål, +25% skada mot slowade).'
+      },
+      // Tier 3
+      {
+        id: 'roy_t3_bmage', name: 'Sunfire Pyre', cost: 610, upgCost: 760, tier: 3,
+        dmg: 265, spd: 1.35, rng: 265, hp: 780, armor: 11,
+        atk: 'Hero', dmgType: 'Universal', air: true, req: 'roy_t2_am', color: '#ef4444',
+        raceType: 'royal', heroId: 'bloodmage', auraRadius: 185,
+        desc: 'Blood Mage • Aura: 1.5% max-HP/s brännskada & blockerar regen. Magi: Phoenix Pillar (1s fördröjd massiv eld-AoE).'
+      },
+      {
+        id: 'roy_t3_tc', name: 'Earthshaker Totem', cost: 660, upgCost: 825, tier: 3,
+        dmg: 350, spd: 0.95, rng: 220, hp: 920, armor: 14,
+        atk: 'Hero', dmgType: 'Universal', air: false, req: 'roy_t2_lich', color: '#d97706',
+        raceType: 'royal', heroId: 'tauren', auraRadius: 180,
+        desc: 'Tauren Chieftain • Aura: +25% total skada till närliggande torn. Magi: Var 5:e attack skickar Shockwave (linjär AoE + 0.6s stun).'
+      },
+      {
+        id: 'roy_t3_dl', name: 'Nightmare Monolith', cost: 630, upgCost: 790, tier: 3,
+        dmg: 280, spd: 1.6, rng: 255, hp: 820, armor: 12,
+        atk: 'Hero', dmgType: 'Universal', air: true, req: 'roy_t2_naga', color: '#9333ea',
+        raceType: 'royal', heroId: 'dreadlord', auraRadius: 185,
+        desc: 'Dreadlord • Aura: +20% skada från alla källor & -15% fart. Magi: Carrion Drain (snabbar på närliggande torn + bonusguld vid boss/elit).'
+      }
+    ]
+  };
+
+  function getActiveTowerList() {
+    return [...COMMON_TOWERS, ...(RACE_TOWERS[selectedBuilder] || RACE_TOWERS.royal)];
+  }
+  function getTowerDef(id) {
+    return getActiveTowerList().find(t => t.id === id) || COMMON_TOWERS[0];
+  }
+
+  // =========================================================================
+  // 4. VÅG-MODIFIERARE (Exakt enligt Feedback.pdf)
+  // =========================================================================
+  const WAVE_BOSS   = new Set([5, 15, 25, 35, 45]);
+  const WAVE_BONUS  = new Set([10, 20, 30, 40]);
+  const WAVE_AURA   = new Set([14, 24, 34, 44]);
+  const WAVE_FAST   = new Set([3, 6, 9, 12, 16, 19, 22, 26, 29, 31, 34, 37, 41]);
+  const WAVE_INVIS  = new Set([8, 17, 24, 32, 43]);
+  const WAVE_REVIVE = new Set([4, 13, 21, 27, 36, 39]);
+
+  function getWaveModifiers(w) {
+    const mods = [];
+    if (WAVE_BOSS.has(w)) mods.push('BOSS');
+    if (WAVE_BONUS.has(w)) mods.push('BONUSGULD (2x HP)');
+    if (WAVE_AURA.has(w)) mods.push('AURA');
+    if (WAVE_FAST.has(w)) mods.push('SNABBA + FLYG');
+    if (WAVE_INVIS.has(w)) mods.push('OSYNLIGA');
+    if (WAVE_REVIVE.has(w)) mods.push('ÅTERUPPLIVAS');
+    return mods;
+  }
+
+  // =========================================================================
+  // 5. SPEL-STATE
+  // =========================================================================
+  let state = 'START';
+  let difficulty = 'normal';
+  let selectedBuilder = 'royal';
+  let selectedBuildId = 'base_hq';
+  let selectedTower = null;
+
+  let towers = new Map();
+  let enemies = [];
+  let projectiles = [];
+  let effects = [];        // Visuella effekter (blixtar, nova, slashes, shockwaves, etc.)
+  let floatingTexts = [];  // Flytande skade- och crit-texter
+  let delayedPillars = []; // Blood Mage Phoenix Pillars
+  let spawnQueue = [];
+  let spawnCD = 0;
+
+  let gold = 280, waveKillGold = 0, lastBonus = 0;
+  let lives = 25, wave = 0, maxWaves = 45;
+  let buildTimer = 5.0;
+  let baseBuilt = false, baseTier = 1;
+  let timeElapsed = 0;
+
+  // Tre Globala Bas-effekter (5s varaktighet, 15s CD)
+  let stunTargeting = false;
+  let globalStunCD = 0;
+  let globalInvulnTimer = 0, globalInvulnCD = 0;
+  let globalHealTimer = 0, globalHealCD = 0;
+
+  // Minigame
+  let mgTimer = 0, mgScore = 0, mgName = 'Arena Rifle Shootout';
+
+  // Camera
+  let camX = GRID_W * TILE * 0.5;
+  let camY = GRID_H * TILE * 0.5;
+  let camZoom = 0.62;
+  let hover = { x: -1, y: -1 };
+  let mouseWorld = { x: 0, y: 0 };
+  let keys = {};
+  let dragging = false, dragMoved = false, dragStart = { x: 0, y: 0 }, camStart = { x: 0, y: 0 };
+  let mmDragging = false;
+
+  // UI refs
+  const lblGold = document.getElementById('lblGold');
+  const lblLives = document.getElementById('lblLives');
+  const lblWave = document.getElementById('lblWave');
+  const lblBaseTier = document.getElementById('lblBaseTier');
+  const lblWaveMods = document.getElementById('lblWaveMods');
+  const lblWaveStatus = document.getElementById('lblWaveStatus');
+  const lblTowerInfo = document.getElementById('lblTowerInfo');
+  const btnUpgradeBase = document.getElementById('btnUpgradeBase');
+  const btnGlobalStun = document.getElementById('btnGlobalStun');
+  const btnGlobalInvuln = document.getElementById('btnGlobalInvuln');
+  const btnGlobalHeal = document.getElementById('btnGlobalHeal');
+  const btnUpgradeTower = document.getElementById('btnUpgradeTower');
+  const btnSell = document.getElementById('btnSell');
+  const buildRow = document.getElementById('buildRow');
+  const startOverlay = document.getElementById('startOverlay');
+  const gameOverOverlay = document.getElementById('gameOverOverlay');
+  const minigameOverlay = document.getElementById('minigameOverlay');
+  const mgArea = document.getElementById('mgArea');
+  const mgTarget = document.getElementById('mgTarget');
+  const toastEl = document.getElementById('toast');
+  let toastTimeout = null;
+
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toastEl.classList.remove('show'), 2400);
+  }
+
+  function inBounds(x, y) { return x >= 0 && x < GRID_W && y >= 0 && y < GRID_H; }
+  function g2w(x, y) { return { x: x * TILE + TILE / 2, y: y * TILE + TILE / 2 }; }
+  function w2g(wx, wy) { return { x: Math.floor(wx / TILE), y: Math.floor(wy / TILE) }; }
+  function key(x, y) { return `${x},${y}`; }
+
+  // =========================================================================
+  // 6. KARTA & A* PATHFINDING
+  // =========================================================================
+  function initMap() {
+    grid = Array.from({ length: GRID_W }, () => Array(GRID_H).fill(0));
+    carveH(SPAWN_L.x, LEFT_X, TOP_Y);
+    carveH(RIGHT_X, SPAWN_R.x, TOP_Y);
+    carveV(LEFT_X, TOP_Y, MID_Y);
+    carveV(RIGHT_X, TOP_Y, MID_Y);
+    carveH(LEFT_X, RIGHT_X, MID_Y);
+    carveV(CENTER_X, MID_Y, CASTLE_Y);
+
+    grid[SPAWN_L.x][SPAWN_L.y] = 4;
+    grid[SPAWN_R.x][SPAWN_R.y] = 4;
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dy = -2; dy <= 2; dy++) {
+        if (inBounds(CASTLE.x + dx, CASTLE.y + dy)) grid[CASTLE.x + dx][CASTLE.y + dy] = 4;
+      }
+    }
+    recalcPaths();
+  }
+
+  function carveH(x1, x2, cy) {
+    const a = Math.min(x1, x2), b = Math.max(x1, x2);
+    for (let x = a - HALF; x <= b + HALF; x++) {
+      for (let dy = -HALF; dy <= HALF; dy++) {
+        const y = cy + dy;
+        if (inBounds(x, y) && grid[x][y] === 0) grid[x][y] = 1;
+      }
+    }
+    for (let x = a; x <= b; x++) if (inBounds(x, cy)) grid[x][cy] = 2;
+  }
+
+  function carveV(cx, y1, y2) {
+    const a = Math.min(y1, y2), b = Math.max(y1, y2);
+    for (let y = a - HALF; y <= b + HALF; y++) {
+      for (let dx = -HALF; dx <= HALF; dx++) {
+        const x = cx + dx;
+        if (inBounds(x, y) && grid[x][y] === 0) grid[x][y] = 1;
+      }
+    }
+    for (let y = a; y <= b; y++) if (inBounds(cx, y)) grid[cx][y] = 2;
+  }
+
+  function findPath(s, g) {
+    const open = [s];
+    const came = new Map();
+    const gScore = new Map([[key(s.x, s.y), 0]]);
+    const fScore = new Map([[key(s.x, s.y), Math.abs(s.x - g.x) + Math.abs(s.y - g.y)]]);
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    while (open.length) {
+      let bi = 0, bf = fScore.get(key(open[0].x, open[0].y)) ?? Infinity;
+      for (let i = 1; i < open.length; i++) {
+        const sc = fScore.get(key(open[i].x, open[i].y)) ?? Infinity;
+        if (sc < bf) { bf = sc; bi = i; }
+      }
+      const cur = open.splice(bi, 1)[0];
+      if (cur.x === g.x && cur.y === g.y) {
+        const out = [cur];
+        let k = key(cur.x, cur.y);
+        while (came.has(k)) { const p = came.get(k); out.unshift(p); k = key(p.x, p.y); }
+        return out;
+      }
+      const ck = key(cur.x, cur.y);
+      for (const [dx, dy] of dirs) {
+        const nx = cur.x + dx, ny = cur.y + dy;
+        if (!inBounds(nx, ny)) continue;
+        const cv = grid[nx][ny];
+        if (cv === 0 || cv === 3) continue;
+        const nk = key(nx, ny);
+        const tg = (gScore.get(ck) ?? Infinity) + ((cv === 2 || cv === 4) ? 1.0 : 1.25);
+        if (tg < (gScore.get(nk) ?? Infinity)) {
+          came.set(nk, cur);
+          gScore.set(nk, tg);
+          fScore.set(nk, tg + Math.abs(nx - g.x) + Math.abs(ny - g.y));
+          if (!open.some(o => o.x === nx && o.y === ny)) open.push({ x: nx, y: ny });
+        }
+      }
+    }
+    return null;
+  }
+
+  function buildWaypointPath(wps) {
+    let full = [];
+    for (let i = 0; i < wps.length - 1; i++) {
+      const seg = findPath(wps[i], wps[i + 1]);
+      if (!seg) return null;
+      if (i > 0) seg.shift();
+      full = full.concat(seg);
+    }
+    return full;
+  }
+
+  function recalcPaths() {
+    const pl = buildWaypointPath(WAYPOINTS_L);
+    const pr = buildWaypointPath(WAYPOINTS_R);
+    if (!pl || !pr) return false;
+    pathL = pl; pathR = pr;
+    return true;
+  }
+
+  function hasTower(reqId) {
+    if (!reqId) return true;
+    for (const t of towers.values()) if (t.id === reqId) return true;
+    return false;
+  }
+
+  // =========================================================================
+  // 7. HUD & BYGGMENY
+  // =========================================================================
+  function renderBuildButtons() {
+    buildRow.innerHTML = '';
+    const list = getActiveTowerList();
+    for (const t of list) {
+      if (t.base && baseBuilt) continue;
+      const btn = document.createElement('button');
+      btn.className = 'towerBtn' + (selectedBuildId === t.id ? ' active' : '');
+      const tierLocked = !t.base && !t.wall && (!baseBuilt || t.tier > baseTier);
+      const reqMissing = t.req && !hasTower(t.req);
+      btn.disabled = tierLocked;
+      const tag = t.base ? 'BAS' : (t.wall ? 'MUR' : `T${t.tier}`);
+      btn.innerHTML = `<span class="swatch" style="background:${t.color}"></span><span class="tierTag">${tag}</span> ${t.name} <strong>${t.cost}g</strong>${reqMissing ? ' 🔒' : ''}`;
+      btn.title = t.desc + (reqMissing ? ` (Kräver: ${getTowerDef(t.req).name})` : '');
+      btn.onclick = () => {
+        selectedBuildId = t.id;
+        selectedTower = null;
+        cancelStunTargeting();
+        updateTowerInfo();
+        renderBuildButtons();
+      };
+      buildRow.appendChild(btn);
+    }
+  }
+
+  function updateTowerInfo() {
+    if (!selectedTower) {
+      const t = getTowerDef(selectedBuildId);
+      const reqTxt = t.req ? ` | Kräver: ${getTowerDef(t.req).name}` : '';
+      lblTowerInfo.innerHTML = `<strong>Bygger: ${t.name}</strong> (${t.cost}g) | HP: ${t.hp} | Armor: ${t.armor} | Dmg: ${t.dmg} (${t.atk}/${t.dmgType})${t.air ? ' | Air+Mark' : ''}${reqTxt}<br><span style="color:#9fb0cc;font-size:11.5px;">${t.desc}</span>`;
+      btnSell.classList.add('hidden');
+      btnUpgradeTower.classList.add('hidden');
+    } else {
+      const t = selectedTower;
+      const eff = getEffectiveTowerStats(t);
+      const lvTag = t.wall ? '' : ` (Lv ${t.level}/2${t.level === 2 ? ' • True Sight' : ''})`;
+      lblTowerInfo.innerHTML =
+        `<strong>${t.name}${lvTag}</strong> | HP: <span style="color:#52b788">${Math.ceil(t.hp)}/${t.maxHp}</span> | Armor: <strong>${eff.armor}</strong> | Skada: <strong>${Math.round(eff.dmg)}</strong> (${t.atk}/${t.dmgType}) | Hastighet: <strong>${eff.spd.toFixed(2)}/s</strong> | Räckvidd: <strong>${Math.round(eff.rng)}</strong><br>` +
+        `<span style="color:#9fb0cc;font-size:11.5px;">${t.desc}</span>`;
+      btnSell.classList.toggle('hidden', !!t.base);
+      const refund = t.wall ? t.invested : Math.round(t.invested * 0.75);
+      btnSell.textContent = `Sälj (+${refund}g${t.wall ? '' : ' • 75%'})`;
+      if (!t.wall && !t.base && t.level === 1 && t.upgCost) {
+        btnUpgradeTower.classList.remove('hidden');
+        btnUpgradeTower.textContent = `Uppgradera Lv 2 (${t.upgCost}g)`;
+        btnUpgradeTower.disabled = gold < t.upgCost;
+      } else {
+        btnUpgradeTower.classList.add('hidden');
+      }
+    }
+  }
+
+  function cancelStunTargeting() {
+    stunTargeting = false;
+    canvas.classList.remove('targeting');
+    btnGlobalStun.classList.remove('active');
+  }
+
+  function resetGame(toMenu = false) {
+    towers.clear(); enemies = []; projectiles = []; effects = []; floatingTexts = []; delayedPillars = []; spawnQueue = [];
+    selectedTower = null; baseBuilt = false; baseTier = 1;
+    globalStunCD = 0; globalInvulnTimer = 0; globalInvulnCD = 0; globalHealTimer = 0; globalHealCD = 0;
+    cancelStunTargeting();
+    wave = 0; waveKillGold = 0; lastBonus = 0;
+    selectedBuildId = 'base_hq';
+    btnUpgradeBase.disabled = true; btnUpgradeBase.textContent = 'Uppgradera Bas (T2: 750g)';
+    lblWaveMods.classList.add('hidden');
+    initMap();
+    gameOverOverlay.classList.add('hidden');
+    minigameOverlay.classList.add('hidden');
+    if (toMenu) {
+      state = 'START';
+      startOverlay.classList.remove('hidden');
+    } else {
+      startGame();
+    }
+  }
+
+  function startGame() {
+    startOverlay.classList.add('hidden');
+    gold = difficulty === 'easy' ? 360 : (difficulty === 'impossible' ? 220 : 280);
+    lives = difficulty === 'easy' ? 35 : (difficulty === 'impossible' ? 15 : 25);
+    camX = GRID_W * TILE * 0.5;
+    camY = GRID_H * TILE * 0.5;
+    selectedBuildId = 'base_hq';
+    renderBuildButtons();
+    updateTowerInfo();
+    state = 'BUILD';
+    buildTimer = 5.0;
+  }
+
+  // =========================================================================
+  // 8. WC3 CREEPS & 45 VÅGOR MED SPECIALMEKANIK
+  // =========================================================================
+  function wc3CreepInfo(w, isBoss, isFlying) {
+    if (isBoss) {
+      const bosses = [
+        { type: 'Granite Golem', armorType: 'Hero', armor: 10 + Math.round(w * 0.45), speed: 52, color: '#8f8b84', skin: 'golem', regen: 0.015 },
+        { type: 'Infernal',      armorType: 'Hero', armor: 11 + Math.round(w * 0.45), speed: 58, color: '#47b83c', skin: 'infernal', regen: 0.01 },
+        { type: 'Red Dragon',    armorType: 'Hero', armor: 12 + Math.round(w * 0.50), speed: 62, color: '#d92626', skin: 'dragon', regen: 0.012 }
+      ];
+      return { ...bosses[(Math.floor(w / 5) - 1) % bosses.length] };
+    }
+    if (isFlying) {
+      return w >= 20
+        ? { type: 'Frost Wyrm', armorType: 'Light', armor: 5 + Math.round(w * 0.45), speed: 78, color: '#7ce0ff', skin: 'wyrm', regen: 0 }
+        : { type: 'Harpy Windwitch', armorType: 'Light', armor: 4 + Math.round(w * 0.45), speed: 82, color: '#c48de0', skin: 'harpy', regen: 0 };
+    }
+    const creeps = [
+      { type: 'Gnoll Brute',       armorType: 'Heavy',     armor: 5, speed: 72, color: '#a87c4f', skin: 'gnoll',    regen: 0 },
+      { type: 'Murloc Tiderunner', armorType: 'Medium',    armor: 3, speed: 88, color: '#39a399', skin: 'murloc',   regen: 0.01 },
+      { type: 'Kobold Geomancer',  armorType: 'Unarmored', armor: 2, speed: 76, color: '#8c6d46', skin: 'kobold',   regen: 0 },
+      { type: 'Forest Troll',      armorType: 'Medium',    armor: 4, speed: 78, color: '#4c9e47', skin: 'troll',    regen: 0.025 },
+      { type: 'Mud Golem',         armorType: 'Fortified', armor: 8, speed: 56, color: '#78624b', skin: 'golem',    regen: 0 },
+      { type: 'Ogre Magi',         armorType: 'Heavy',     armor: 7, speed: 62, color: '#5878a3', skin: 'ogre',     regen: 0.008 },
+      { type: 'Centaur Outrunner', armorType: 'Medium',    armor: 5, speed: 94, color: '#9c5c44', skin: 'centaur',  regen: 0 },
+      { type: 'Satyr Shadowdancer',armorType: 'Unarmored', armor: 4, speed: 86, color: '#7c4c9e', skin: 'satyr',    regen: 0.01 }
+    ];
+    const p = { ...creeps[w % creeps.length] };
+    p.armor += Math.round(w * 0.45);
+    return p;
+  }
+
+  function baseWaveHp(w) {
+    const ww = Math.max(1, w);
+    const diffMult = difficulty === 'easy' ? 0.85 : (difficulty === 'impossible' ? 1.35 : 1.0);
+    const tierMult = ww > 20 ? 1.45 : (ww > 10 ? 1.22 : 1.0);
+    return 145 * Math.pow(1.235, ww) * diffMult * tierMult;
+  }
+
+  function startNextWave() {
+    wave++;
+    waveKillGold = 0;
+    state = 'WAVE';
+    spawnQueue = [];
+
+    const isBossWave = WAVE_BOSS.has(wave);
+    const isBonusWave = WAVE_BONUS.has(wave);
+    const isAuraWave = WAVE_AURA.has(wave);
+    const isFastWave = WAVE_FAST.has(wave);
+    const isInvisWave = WAVE_INVIS.has(wave);
+    const isReviveWave = WAVE_REVIVE.has(wave);
+
+    const prevHp = baseWaveHp(wave - 1);
+    const normalHp = isBonusWave ? prevHp * 2.0 : baseWaveHp(wave);
+    const baseReward = Math.max(1, Math.round(2 + wave * 0.45));
+    const bonusReward = Math.max(3, Math.round(baseReward * 2.5));
+
+    // Antal creeps (30 per spawn = 60 totalt på bonusrundor)
+    const totalCreeps = isBonusWave ? 60 : (14 + wave * 2);
+
+    // Om Bossrunda: 1 Boss per sida + vanligt antal creeps
+    if (isBossWave) {
+      const bInfo = wc3CreepInfo(wave, true, false);
+      const bossHp = normalHp * 10.0;
+      for (const side of ['L', 'R']) {
+        spawnQueue.push({
+          side,
+          ...bInfo,
+          hp: bossHp, maxHp: bossHp,
+          flying: false, boss: true,
+          reward: Math.max(10, baseReward * 10),
+          hasAura: isAuraWave,
+          invis: isInvisWave,
+          canRevive: false,
+          reviveHp: 0
+        });
+      }
+    }
+
+    for (let i = 0; i < totalCreeps; i++) {
+      const side = i % 2 === 0 ? 'L' : 'R';
+      const isFly = isFastWave ? (i % 2 === 1) : false;
+      const cInfo = wc3CreepInfo(wave, false, isFly);
+      if (isFastWave) cInfo.speed *= 1.45;
+      spawnQueue.push({
+        side,
+        ...cInfo,
+        hp: normalHp, maxHp: normalHp,
+        flying: isFly, boss: false,
+        reward: isBonusWave ? bonusReward : baseReward,
+        hasAura: isAuraWave,
+        invis: isInvisWave,
+        canRevive: isReviveWave,
+        reviveHp: prevHp * 0.75
+      });
+    }
+  }
+
+  // =========================================================================
+  // 9. AUROR, EFFEKTIVA TORNSTATS & SKADEBERÄKNING
+  // =========================================================================
+  function getEffectiveTowerStats(t) {
+    let dmg = t.dmg;
+    let spd = t.spd;
+    let rng = t.rng;
+    let armor = t.armor;
+
+    // Global Effekt 2 (T2 +15% spd, T3 +30% spd)
+    if (globalInvulnTimer > 0) {
+      if (baseTier === 2) spd *= 1.15;
+      else if (baseTier >= 3) spd *= 1.30;
+    }
+    // Global Effekt 3 (T2 +5 armor, T3 +10 armor)
+    if (globalHealTimer > 0) {
+      if (baseTier === 2) armor += 5;
+      else if (baseTier >= 3) armor += 10;
+    }
+
+    // Royal torn-buff auror
+    const tp = g2w(t.gx, t.gy);
+    let spdMult = 1.0;
+    let dmgMult = 1.0;
+    let rngAdd = 0;
+
+    for (const other of towers.values()) {
+      if (other === t || !other.auraRadius) continue;
+      const op = g2w(other.gx, other.gy);
+      if (Math.hypot(tp.x - op.x, tp.y - op.y) <= other.auraRadius) {
+        if (other.heroId === 'blademaster') spdMult += 0.12;
+        if (other.heroId === 'archmage' && (t.dmgType === 'Magic' || t.atk === 'Hero' || t.atk === 'Magic')) spdMult += 0.15;
+        if (other.heroId === 'naga') rngAdd = Math.max(rngAdd, 150);
+        if (other.heroId === 'tauren') dmgMult += 0.25;
+      }
+    }
+
+    // Melee-torn håller alltid sin melee-räckvidd om inte Naga-aura ger bonus?
+    // Feedback: "Melee torn kan bara slå monster på rutor direkt i anslutning till den ruta som tornet står på."
+    if (t.raceType === 'military') rngAdd = 0;
+
+    return {
+      dmg: dmg * dmgMult,
+      spd: spd * spdMult,
+      rng: rng + rngAdd,
+      armor
+    };
+  }
+
+  function calcEnemyAuraDebuffs(e) {
+    let dmgTakenMult = 1.0;
+    let magicWeakMult = 1.0;
+    let speedMult = 1.0;
+    let armorRed = 0;
+    let burnPctPerSec = 0;
+    let blockRegen = false;
+
+    for (const t of towers.values()) {
+      if (!t.auraRadius) continue;
+      const tp = g2w(t.gx, t.gy);
+      if (Math.hypot(e.x - tp.x, e.y - tp.y) <= t.auraRadius) {
+        if (t.heroId === 'kotg') { dmgTakenMult += 0.10; speedMult *= 0.90; }
+        if (t.heroId === 'alchemist') { armorRed += 3; }
+        if (t.heroId === 'lich') { speedMult *= 0.80; magicWeakMult += 0.15; }
+        if (t.heroId === 'bloodmage') { burnPctPerSec += 0.015; blockRegen = true; }
+        if (t.heroId === 'dreadlord') { dmgTakenMult += 0.20; speedMult *= 0.85; }
+      }
+    }
+    return { dmgTakenMult, magicWeakMult, speedMult, armorRed, burnPctPerSec, blockRegen };
+  }
+
+  function calcWC3Damage(baseDmg, atkType, dmgType, enemy) {
+    const deb = enemy._debuff || { dmgTakenMult: 1, magicWeakMult: 1, armorRed: 0 };
+    const mult = (ATK_VS_ARMOR[atkType] && ATK_VS_ARMOR[atkType][enemy.armorType]) ?? 1.0;
+    let final = baseDmg * mult * deb.dmgTakenMult;
+    if (dmgType === 'Magic') final *= deb.magicWeakMult;
+
+    if (dmgType === 'Normal') {
+      const effArmor = Math.max(0, enemy.armor - deb.armorRed);
+      const red = (effArmor * 0.06) / (1 + effArmor * 0.06);
+      final *= (1 - red);
+    } else if (dmgType === 'Magic' && enemy.armorType === 'Hero') {
+      final *= 0.7;
+    }
+    return Math.max(1, final);
+  }
+
+  function damageEnemy(enemy, amount, sourceTower = null) {
+    enemy.hp -= amount;
+    if (enemy.hp <= 0 && !enemy._dead) {
+      if (enemy.canRevive && !enemy.revived) {
+        // Återupplivas en gång med 75% av föregående vågs HP
+        enemy.revived = true;
+        enemy.canRevive = false;
+        enemy.maxHp = Math.max(20, enemy.reviveHp);
+        enemy.hp = enemy.maxHp;
+        enemy.poisons = [];
+        enemy.stunT = 0;
+        effects.push({ type: 'ring', x: enemy.x, y: enemy.y, r: 24, color: '#c084fc', t: 0.45, maxT: 0.45 });
+        return;
+      }
+      enemy._dead = true;
+      let rew = enemy.reward;
+      // Dreadlord Carrion Drain bonusguld vid boss/elit
+      if (sourceTower && sourceTower.heroId === 'dreadlord' && (enemy.boss || enemy.maxHp > 2000)) {
+        rew += Math.max(5, Math.round(rew * 0.25));
+      }
+      gold += rew;
+      waveKillGold += rew;
+    }
+  }
+
+  function applyPoisonHit(enemy, slowAmount) {
+    if (!enemy.poisons) enemy.poisons = [];
+    // Varje skott lägger till 0.5% max-HP/s i 12 sekunder (max 10 stacks samtidigt)
+    if (enemy.poisons.length >= 10) {
+      enemy.poisons.shift();
+    }
+    enemy.poisons.push({ t: 12.0, pct: 0.005 });
+    if (slowAmount > 0) {
+      enemy.slowF = Math.max(enemy.slowF, slowAmount);
+      enemy.slowT = Math.max(enemy.slowT, 10.0);
+    }
+  }
+
+  function isEnemyVisible(e) {
+    if (!e.invis) return true;
+    // Osynliga ses endast inom räckhåll från uppgraderade (Lv 2) torn
+    for (const t of towers.values()) {
+      if (t.level >= 2) {
+        const eff = getEffectiveTowerStats(t);
+        const tp = g2w(t.gx, t.gy);
+        if (Math.hypot(e.x - tp.x, e.y - tp.y) <= Math.max(eff.rng, 95)) return true;
+      }
+    }
+    return false;
+  }
+
+  // =========================================================================
+  // 10. BYGGA, UPPGRADERA & FÖRSTÖRA TORN
+  // =========================================================================
+  function placeTower(gx, gy) {
+    if (!inBounds(gx, gy)) return;
+    const k = key(gx, gy);
+    if (towers.has(k)) {
+      selectedTower = towers.get(k);
+      updateTowerInfo();
+      return;
+    }
+    if (grid[gx][gy] !== 1 && grid[gx][gy] !== 2) return;
+    const td = getTowerDef(selectedBuildId);
+    if (td.base && baseBuilt) return;
+    if (!td.base && !baseBuilt && !td.wall) {
+      showToast('Placera ut din Byggarbas (T1) på spelplanen först!');
+      return;
+    }
+    if (!td.base && !td.wall && td.tier > baseTier) {
+      showToast(`Uppgradera din Bas till Tier ${td.tier} först!`);
+      return;
+    }
+    if (td.req && !hasTower(td.req)) {
+      showToast(`Kräver ${getTowerDef(td.req).name} byggt på banan!`);
+      return;
+    }
+    if (gold < td.cost) {
+      showToast('Inte tillräckligt med guld!');
+      return;
+    }
+
+    const prev = grid[gx][gy];
+    grid[gx][gy] = 3;
+    if (!recalcPaths()) {
+      grid[gx][gy] = prev;
+      recalcPaths();
+      showToast('Du kan inte blockera vägen helt!');
+      return;
+    }
+
+    gold -= td.cost;
+    const inst = {
+      ...td,
+      gx, gy,
+      level: 1,
+      invested: td.cost,
+      maxHp: td.hp,
+      hp: td.hp,
+      cd: 0,
+      atkCount: 0
+    };
+    towers.set(k, inst);
+    selectedTower = inst;
+
+    if (td.base) {
+      baseBuilt = true;
+      btnUpgradeBase.disabled = baseTier >= 3;
+      btnUpgradeBase.textContent = baseTier === 1 ? 'Uppgradera Bas (T2: 750g)' : (baseTier === 2 ? 'Uppgradera Bas (T3: 2200g)' : 'Bas Max (T3)');
+      const firstCombat = RACE_TOWERS[selectedBuilder][0];
+      selectedBuildId = firstCombat.id;
+    }
+    renderBuildButtons();
+    updateTowerInfo();
+  }
+
+  function upgradeSelectedTower() {
+    if (!selectedTower || selectedTower.wall || selectedTower.base || selectedTower.level >= 2) return;
+    const cost = selectedTower.upgCost || Math.round(selectedTower.cost * 1.25);
+    if (gold < cost) { showToast('Inte tillräckligt med guld!'); return; }
+    gold -= cost;
+    selectedTower.invested += cost;
+    selectedTower.level = 2;
+    selectedTower.dmg = Math.round(selectedTower.dmg * 1.45);
+    selectedTower.maxHp = Math.round(selectedTower.maxHp * 1.4);
+    selectedTower.hp = selectedTower.maxHp;
+    selectedTower.armor += 2;
+
+    if (selectedTower.raceType === 'shadow') {
+      selectedTower.spd *= 1.10; // +10% attackhastighet
+    }
+    if (selectedTower.raceType === 'antiair' && selectedTower.aaSub === 'crit') {
+      selectedTower.critChance = Math.min(0.65, (selectedTower.critChance || 0.25) + 0.16);
+    }
+
+    const p = g2w(selectedTower.gx, selectedTower.gy);
+    effects.push({ type: 'ring', x: p.x, y: p.y, r: 28, color: '#ffd166', t: 0.45, maxT: 0.45 });
+    showToast(`${selectedTower.name} uppgraderad till Lv 2 (True Sight)!`);
+    updateTowerInfo();
+  }
+
+  function destroyTower(t) {
+    const k = key(t.gx, t.gy);
+    towers.delete(k);
+    grid[t.gx][t.gy] = 1;
+    if (selectedTower === t) selectedTower = null;
+    if (t.base) {
+      baseBuilt = false;
+      btnUpgradeBase.disabled = true;
+      selectedBuildId = 'base_hq';
+      showToast('Din Byggarbas förstördes! Bygg en ny (0g) för globala effekter.');
+    }
+    recalcPaths();
+    renderBuildButtons();
+    updateTowerInfo();
+  }
+
+  // =========================================================================
+  // 11. INPUT & EVENT HANDLERS
+  // =========================================================================
+  window.addEventListener('keydown', e => {
+    keys[e.key.toLowerCase()] = true;
+    if (e.key === 'Escape') cancelStunTargeting();
+  });
+  window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+  window.addEventListener('contextmenu', e => e.preventDefault());
+
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    camZoom = Math.max(0.28, Math.min(2.4, camZoom * (e.deltaY < 0 ? 1.12 : 0.89)));
+  }, { passive: false });
+
+  canvas.addEventListener('mousedown', e => {
+    if (e.button === 0 || e.button === 1 || e.button === 2) {
+      dragging = true;
+      dragMoved = false;
+      dragStart = { x: e.clientX, y: e.clientY };
+      camStart = { x: camX, y: camY };
+    }
+  });
+
+  window.addEventListener('mouseup', e => {
+    if (dragging && !dragMoved && e.button === 0 && (state === 'BUILD' || state === 'WAVE')) {
+      if (stunTargeting) {
+        triggerGlobalStunAt(mouseWorld.x, mouseWorld.y);
+      } else {
+        placeTower(hover.x, hover.y);
+      }
+    }
+    dragging = false;
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (dragging) {
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+      if (Math.hypot(dx, dy) > 5) dragMoved = true;
+      if (dragMoved) {
+        camX = camStart.x - dx / camZoom;
+        camY = camStart.y - dy / camZoom;
+      }
+    }
+    const wx = (e.clientX - canvas.width / 2) / camZoom + camX;
+    const wy = (e.clientY - canvas.height / 2) / camZoom + camY;
+    mouseWorld = { x: wx, y: wy };
+    hover = { x: Math.floor(wx / TILE), y: Math.floor(wy / TILE) };
+  });
+
+  // Minimap click & drag
+  function moveCamFromMinimap(e) {
+    const rect = mmCanvas.getBoundingClientRect();
+    const rx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const ry = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    camX = rx * GRID_W * TILE;
+    camY = ry * GRID_H * TILE;
+  }
+  mmCanvas.addEventListener('mousedown', e => { mmDragging = true; moveCamFromMinimap(e); });
+  window.addEventListener('mousemove', e => { if (mmDragging) moveCamFromMinimap(e); });
+  window.addEventListener('mouseup', () => mmDragging = false);
+
+  // Startskärm UI
+  document.querySelectorAll('#diffBtns button').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#diffBtns button').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      difficulty = btn.dataset.diff;
+    };
+  });
+
+  const builderBtns = document.getElementById('builderBtns');
+  RACES.forEach(r => {
+    const btn = document.createElement('button');
+    btn.innerHTML = `<span class="swatch" style="background:${r.color};margin-right:6px;"></span><strong>${r.name}</strong><span class="raceDesc">${r.desc}</span>`;
+    if (r.id === selectedBuilder) btn.classList.add('selected');
+    btn.onclick = () => {
+      builderBtns.querySelectorAll('button').forEach(x => x.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedBuilder = r.id;
+    };
+    builderBtns.appendChild(btn);
+  });
+
+  document.getElementById('btnStartGame').onclick = startGame;
+  document.getElementById('btnRetry').onclick = () => resetGame(false);
+  document.getElementById('btnQuitMenu').onclick = () => resetGame(true);
+
+  btnUpgradeBase.onclick = () => {
+    if (!baseBuilt || baseTier >= 3) return;
+    const cost = baseTier === 1 ? 750 : 2200;
+    if (gold < cost) { showToast(`Behöver ${cost}g för att uppgradera basen!`); return; }
+    gold -= cost; baseTier++;
+    btnUpgradeBase.textContent = baseTier === 3 ? 'Bas Max (T3)' : 'Uppgradera Bas (T3: 2200g)';
+    btnUpgradeBase.disabled = baseTier === 3;
+    showToast(`Bas uppgraderad till Tier ${baseTier}! Globala effekter & nya torn upplåsta.`);
+    renderBuildButtons();
+  };
+
+  // Global Effekt 1: Stunna Monster
+  btnGlobalStun.onclick = () => {
+    if (!baseBuilt || globalStunCD > 0) return;
+    stunTargeting = !stunTargeting;
+    canvas.classList.toggle('targeting', stunTargeting);
+    btnGlobalStun.classList.toggle('active', stunTargeting);
+    if (stunTargeting) showToast('Klicka på ett monster för att stunna det i 5s!');
+  };
+
+  function triggerGlobalStunAt(wx, wy) {
+    let target = null, bestD = 48;
+    for (const e of enemies) {
+      const d = Math.hypot(e.x - wx, e.y - wy);
+      if (d < bestD) { bestD = d; target = e; }
+    }
+    if (!target) {
+      showToast('Inget monster träffat — klicka närmare ett monster.');
+      return;
+    }
+    cancelStunTargeting();
+    globalStunCD = 15.0;
+    const aoe = baseTier === 1 ? 0 : (baseTier === 2 ? 65 : 120);
+    const dmg = baseTier === 1 ? 0 : (baseTier === 2 ? 90 + wave * 12 : 220 + wave * 25);
+
+    if (aoe === 0) {
+      target.stunT = Math.max(target.stunT, 5.0);
+      effects.push({ type: 'ring', x: target.x, y: target.y, r: 26, color: '#c77dff', t: 0.5, maxT: 0.5 });
+    } else {
+      for (const e of enemies) {
+        if (Math.hypot(e.x - target.x, e.y - target.y) <= aoe) {
+          e.stunT = Math.max(e.stunT, 5.0);
+          if (dmg > 0) damageEnemy(e, calcWC3Damage(dmg, 'Magic', 'Magic', e));
+        }
+      }
+      effects.push({ type: 'ring', x: target.x, y: target.y, r: aoe, color: '#c77dff', t: 0.6, maxT: 0.6 });
+    }
+    showToast(`Stun (T${baseTier}) aktiverad i 5s!`);
+  }
+
+  // Global Effekt 2: Torn-osårbarhet
+  btnGlobalInvuln.onclick = () => {
+    if (!baseBuilt || globalInvulnCD > 0) return;
+    globalInvulnTimer = 5.0;
+    globalInvulnCD = 15.0;
+    const extra = baseTier === 2 ? ' +15% atk-hastighet' : (baseTier === 3 ? ' +30% atk-hastighet' : '');
+    showToast(`Alla torn osårbara i 5s${extra}!`);
+  };
+
+  // Global Effekt 3: Hela Alla Torn
+  btnGlobalHeal.onclick = () => {
+    if (!baseBuilt || globalHealCD > 0) return;
+    globalHealTimer = 5.0;
+    globalHealCD = 15.0;
+    for (const t of towers.values()) {
+      t.hp = t.maxHp;
+      const p = g2w(t.gx, t.gy);
+      effects.push({ type: 'ring', x: p.x, y: p.y, r: 22, color: '#52b788', t: 0.45, maxT: 0.45 });
+    }
+    const extra = baseTier === 2 ? ' +5 Armor (5s)' : (baseTier === 3 ? ' +10 Armor & Regen (5s)' : '');
+    showToast(`Alla torn helade till 100%${extra}!`);
+    updateTowerInfo();
+  };
+
+  btnUpgradeTower.onclick = upgradeSelectedTower;
+
+  btnSell.onclick = () => {
+    if (!selectedTower || selectedTower.base) return;
+    const refund = selectedTower.wall ? selectedTower.invested : Math.round(selectedTower.invested * 0.75);
+    gold += refund;
+    towers.delete(key(selectedTower.gx, selectedTower.gy));
+    grid[selectedTower.gx][selectedTower.gy] = 1;
+    selectedTower = null;
+    recalcPaths();
+    renderBuildButtons();
+    updateTowerInfo();
+  };
+
+  // Minispel handlers
+  document.getElementById('btnMgStart').onclick = () => {
+    state = 'MG_ACTIVE'; mgTimer = 10.0; mgScore = 0;
+    mgArea.classList.remove('hidden');
+    moveMgTarget();
+  };
+  document.getElementById('btnMgSkip').onclick = () => {
+    minigameOverlay.classList.add('hidden');
+    mgArea.classList.add('hidden');
+    state = 'BUILD'; buildTimer = 5.0;
+  };
+  mgTarget.onclick = () => {
+    if (state !== 'MG_ACTIVE') return;
+    if (mgScore < 10) mgScore++;
+    moveMgTarget();
+  };
+  function moveMgTarget() {
+    mgTarget.style.left = (10 + Math.random() * (mgArea.clientWidth - 80)) + 'px';
+    mgTarget.style.top = (10 + Math.random() * (mgArea.clientHeight - 45)) + 'px';
+  }
+
+  // =========================================================================
+  // 12. TORN-ATTACKER & SPECIALMEKANIK
+  // =========================================================================
+  function fireTower(t, target, eff) {
+    const tp = g2w(t.gx, t.gy);
+    t.atkCount++;
+
+    // --- MILITARY (Melee) ---
+    if (t.raceType === 'military') {
+      const tg = w2g(target.x, target.y);
+      effects.push({ type: 'slash', x: target.x, y: target.y, color: t.color, t: 0.16, maxT: 0.16 });
+
+      // Träffa alla monster på målets ruta (och vid Lv2 även angränsande rutor!)
+      for (const e of enemies) {
+        if (e._dead) continue;
+        const eg = w2g(e.x, e.y);
+        const cheb = Math.max(Math.abs(eg.x - tg.x), Math.abs(eg.y - tg.y));
+        const hitSameTile = (cheb === 0);
+        const hitSplash = (t.level >= 2 && cheb === 1);
+        if (!hitSameTile && !hitSplash) continue;
+
+        let dmg = hitSameTile ? eff.dmg : eff.dmg * 0.65;
+        let critMult = 1;
+        // Lv2 Crit: 10% chans 3x, 25% chans 2x
+        if (t.level >= 2) {
+          const r = Math.random();
+          if (r < 0.10) { dmg *= 3; critMult = 3; }
+          else if (r < 0.35) { dmg *= 2; critMult = 2; }
+        }
+        const dealt = calcWC3Damage(dmg, t.atk, t.dmgType, e);
+        damageEnemy(e, dealt, t);
+        if (critMult > 1) {
+          floatingTexts.push({ x: e.x, y: e.y - 16, text: `${critMult}x CRIT!`, color: critMult === 3 ? '#ff4d6d' : '#ffd166', t: 0.7, maxT: 0.7 });
+        }
+
+        if (t.meleeSub === 'frost' && (hitSameTile || t.level >= 2)) {
+          e.slowF = Math.max(e.slowF, t.frostSlow);
+          e.slowT = Math.max(e.slowT, 4.0);
+        }
+        if (t.meleeSub === 'stun' && hitSameTile && Math.random() < t.stunChance) {
+          e.stunT = Math.max(e.stunT, t.stunDur);
+        }
+      }
+      if (t.level >= 2 && t.meleeSub === 'frost') {
+        effects.push({ type: 'ring', x: target.x, y: target.y, r: 44, color: '#38bdf8', t: 0.25, maxT: 0.25 });
+      }
+      return;
+    }
+
+    // --- ANTI AIR: LIGHTNING (Kedjeblixt 1 + 4 mål, -20%/hopp) ---
+    if (t.raceType === 'antiair' && t.aaSub === 'lightning') {
+      const hitSet = new Set([target]);
+      let cur = target;
+      let mult = 1.0;
+      const pts = [{ x: tp.x, y: tp.y }, { x: cur.x, y: cur.y }];
+      damageEnemy(cur, calcWC3Damage(eff.dmg * mult, t.atk, t.dmgType, cur), t);
+
+      for (let hop = 0; hop < 4; hop++) {
+        mult = Math.max(0.2, mult - 0.2);
+        let next = null, bd = 135;
+        for (const e of enemies) {
+          if (e._dead || hitSet.has(e) || !isEnemyVisible(e)) continue;
+          const d = Math.hypot(e.x - cur.x, e.y - cur.y);
+          if (d < bd) { bd = d; next = e; }
+        }
+        if (!next) break;
+        hitSet.add(next);
+        pts.push({ x: next.x, y: next.y });
+        damageEnemy(next, calcWC3Damage(eff.dmg * mult, t.atk, t.dmgType, next), t);
+        cur = next;
+      }
+      effects.push({ type: 'lightning', pts, color: '#fef08a', t: 0.18, maxT: 0.18 });
+      return;
+    }
+
+    // --- ROYAL: NAGA FORKED ARC ---
+    if (t.heroId === 'naga') {
+      const targets = [target];
+      for (const e of enemies) {
+        if (targets.length >= 4) break;
+        if (e === target || e._dead || !isEnemyVisible(e)) continue;
+        if (Math.hypot(e.x - tp.x, e.y - tp.y) <= eff.rng && Math.hypot(e.x - target.x, e.y - target.y) <= 130) {
+          targets.push(e);
+        }
+      }
+      for (const e of targets) {
+        const bonus = e.slowT > 0 ? 1.25 : 1.0;
+        damageEnemy(e, calcWC3Damage(eff.dmg * bonus, t.atk, t.dmgType, e), t);
+        effects.push({ type: 'lightning', pts: [{ x: tp.x, y: tp.y }, { x: e.x, y: e.y }], color: '#2dd4bf', t: 0.16, maxT: 0.16 });
+      }
+      return;
+    }
+
+    // --- ROYAL: TAUREN SHOCKWAVE TREMOR (var 5:e attack) ---
+    if (t.heroId === 'tauren' && t.atkCount % 5 === 0) {
+      const ang = Math.atan2(target.y - tp.y, target.x - tp.x);
+      const ex = tp.x + Math.cos(ang) * 260;
+      const ey = tp.y + Math.sin(ang) * 260;
+      effects.push({ type: 'shockwave', x1: tp.x, y1: tp.y, x2: ex, y2: ey, color: '#f59e0b', t: 0.32, maxT: 0.32 });
+      for (const e of enemies) {
+        if (e._dead) continue;
+        // Avstånd från punkt till linjesegment
+        const l2 = 260 * 260;
+        const proj = Math.max(0, Math.min(1, ((e.x - tp.x) * (ex - tp.x) + (e.y - tp.y) * (ey - tp.y)) / l2));
+        const px = tp.x + proj * (ex - tp.x), py = tp.y + proj * (ey - tp.y);
+        if (Math.hypot(e.x - px, e.y - py) <= 34) {
+          damageEnemy(e, calcWC3Damage(eff.dmg * 1.15, 'Magic', 'Magic', e), t);
+          e.stunT = Math.max(e.stunT, 0.6);
+        }
+      }
+    }
+
+    // --- STANDARD PROJEKTIL (Shadow, Anti-Air Nova/Crit, övriga Royal) ---
+    let shotDmg = eff.dmg;
+    let isCrit = false;
+    if (t.critChance && Math.random() < t.critChance) { shotDmg *= 2.0; isCrit = true; }
+
+    projectiles.push({
+      x: tp.x, y: tp.y,
+      target,
+      tower: t,
+      dmg: shotDmg,
+      isCrit,
+      atk: t.atk,
+      dmgType: t.dmgType,
+      color: t.color,
+      atkNum: t.atkCount
+    });
+  }
+
+  function resolveProjectileHit(p) {
+    const t = p.tower;
+    const e = p.target;
+    if (e._dead) return;
+    if (p.isCrit) {
+      floatingTexts.push({ x: e.x, y: e.y - 16, text: `CRIT ${Math.round(p.dmg)}!`, color: '#ffd166', t: 0.65, maxT: 0.65 });
+    }
+
+    // --- SHADOW (Poison + Slow, Lv2: 3x3 splash) ---
+    if (t.raceType === 'shadow') {
+      const tg = w2g(e.x, e.y);
+      for (const en of enemies) {
+        if (en._dead) continue;
+        const eg = w2g(en.x, en.y);
+        const cheb = Math.max(Math.abs(eg.x - tg.x), Math.abs(eg.y - tg.y));
+        const hit = (en === e) || (cheb === 0) || (t.level >= 2 && cheb === 1);
+        if (!hit) continue;
+        const dmgMult = (cheb === 0 || en === e) ? 1.0 : 0.65;
+        damageEnemy(en, calcWC3Damage(p.dmg * dmgMult, p.atk, p.dmgType, en), t);
+        applyPoisonHit(en, t.poisonSlow);
+      }
+      if (t.level >= 2) {
+        effects.push({ type: 'ring', x: e.x, y: e.y, r: 46, color: '#34d399', t: 0.28, maxT: 0.28 });
+      }
+      return;
+    }
+
+    // --- ANTI AIR: NOVA SLOW (3x3 rutor = 9 rutor) ---
+    if (t.raceType === 'antiair' && t.aaSub === 'nova') {
+      const tg = w2g(e.x, e.y);
+      for (const en of enemies) {
+        if (en._dead) continue;
+        const eg = w2g(en.x, en.y);
+        if (Math.max(Math.abs(eg.x - tg.x), Math.abs(eg.y - tg.y)) <= 1) {
+          damageEnemy(en, calcWC3Damage(p.dmg, p.atk, p.dmgType, en), t);
+          en.slowF = Math.max(en.slowF, t.novaSlow);
+          en.slowT = Math.max(en.slowT, 3.5);
+        }
+      }
+      effects.push({ type: 'ring', x: e.x, y: e.y, r: 48, color: '#22d3ee', t: 0.3, maxT: 0.3 });
+      return;
+    }
+
+    // --- ANTI AIR: CRIT (+ Poison på Lv2) ---
+    if (t.raceType === 'antiair' && t.aaSub === 'crit') {
+      damageEnemy(e, calcWC3Damage(p.dmg, p.atk, p.dmgType, e), t);
+      if (t.level >= 2) applyPoisonHit(e, 0);
+      return;
+    }
+
+    // --- ROYAL HERO EFFECTS ---
+    damageEnemy(e, calcWC3Damage(p.dmg, p.atk, p.dmgType, e), t);
+
+    if (t.heroId === 'blademaster' && p.atkNum % 4 === 0) {
+      // Critical Mirror Slash: studsar till annat närliggande mål för 75% magisk skada
+      let bounce = null, bd = 140;
+      for (const en of enemies) {
+        if (en === e || en._dead) continue;
+        const d = Math.hypot(en.x - e.x, en.y - e.y);
+        if (d < bd) { bd = d; bounce = en; }
+      }
+      if (bounce) {
+        damageEnemy(bounce, calcWC3Damage(p.dmg * 0.75, 'Magic', 'Magic', bounce), t);
+        effects.push({ type: 'lightning', pts: [{ x: e.x, y: e.y }, { x: bounce.x, y: bounce.y }], color: '#fb923c', t: 0.2, maxT: 0.2 });
+      }
+    } else if (t.heroId === 'kotg' && Math.random() < 0.20) {
+      // Entangling Spore: root 1.5s + Natur-DoT
+      e.stunT = Math.max(e.stunT, 1.5);
+      applyPoisonHit(e, 0);
+      effects.push({ type: 'ring', x: e.x, y: e.y, r: 20, color: '#22c55e', t: 0.35, maxT: 0.35 });
+    } else if (t.heroId === 'alchemist') {
+      // Acidic Splash: bonus magisk skada baserat på målets nuvarande HP (4%)
+      const bonus = Math.min(e.hp * 0.04, 300);
+      damageEnemy(e, calcWC3Damage(bonus, 'Magic', 'Magic', e), t);
+    } else if (t.heroId === 'archmage' && p.atkNum % 3 === 0) {
+      // Blizzard Shard: AoE frost + slow
+      for (const en of enemies) {
+        if (en._dead) continue;
+        if (Math.hypot(en.x - e.x, en.y - e.y) <= 68) {
+          damageEnemy(en, calcWC3Damage(p.dmg * 0.65, 'Magic', 'Magic', en), t);
+          en.slowF = Math.max(en.slowF, 0.30);
+          en.slowT = Math.max(en.slowT, 2.5);
+        }
+      }
+      effects.push({ type: 'ring', x: e.x, y: e.y, r: 68, color: '#60a5fa', t: 0.35, maxT: 0.35 });
+    } else if (t.heroId === 'lich') {
+      // Chain Frost Nova: hoppar till upp till 4 närliggande
+      const hitSet = new Set([e]);
+      let cur = e, mult = 0.75;
+      const pts = [{ x: e.x, y: e.y }];
+      for (let hop = 0; hop < 4; hop++) {
+        let next = null, bd = 125;
+        for (const en of enemies) {
+          if (en._dead || hitSet.has(en)) continue;
+          const d = Math.hypot(en.x - cur.x, en.y - cur.y);
+          if (d < bd) { bd = d; next = en; }
+        }
+        if (!next) break;
+        hitSet.add(next);
+        pts.push({ x: next.x, y: next.y });
+        damageEnemy(next, calcWC3Damage(p.dmg * mult, 'Magic', 'Magic', next), t);
+        next.slowF = Math.max(next.slowF, 0.25);
+        next.slowT = Math.max(next.slowT, 2.0);
+        mult *= 0.8;
+        cur = next;
+      }
+      if (pts.length > 1) effects.push({ type: 'lightning', pts, color: '#818cf8', t: 0.22, maxT: 0.22 });
+    } else if (t.heroId === 'bloodmage') {
+      // Phoenix Pillar: 1s fördröjd eldpelare
+      delayedPillars.push({ x: e.x, y: e.y, t: 1.0, dmg: p.dmg * 1.4, tower: t });
+    } else if (t.heroId === 'dreadlord') {
+      // Carrion Drain: snabbar på cooldown hos närliggande torn
+      const tp = g2w(t.gx, t.gy);
+      for (const other of towers.values()) {
+        if (other === t || other.wall) continue;
+        const op = g2w(other.gx, other.gy);
+        if (Math.hypot(tp.x - op.x, tp.y - op.y) <= 170) {
+          other.cd = Math.max(0, other.cd - 0.12);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 13. MAIN LOOP
+  // =========================================================================
+  let lastT = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    timeElapsed += dt;
+
+    if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    const panSpeed = 680 / camZoom;
+    if (keys['w'] || keys['arrowup']) camY -= panSpeed * dt;
+    if (keys['s'] || keys['arrowdown']) camY += panSpeed * dt;
+    if (keys['a'] || keys['arrowleft']) camX -= panSpeed * dt;
+    if (keys['d'] || keys['arrowright']) camX += panSpeed * dt;
+
+    // Globala cooldowns & timers
+    if (globalStunCD > 0) globalStunCD = Math.max(0, globalStunCD - dt);
+    if (globalInvulnTimer > 0) globalInvulnTimer = Math.max(0, globalInvulnTimer - dt);
+    if (globalInvulnCD > 0) globalInvulnCD = Math.max(0, globalInvulnCD - dt);
+    if (globalHealTimer > 0) {
+      globalHealTimer = Math.max(0, globalHealTimer - dt);
+      if (baseTier >= 3) {
+        for (const t of towers.values()) {
+          if (t.hp < t.maxHp) t.hp = Math.min(t.maxHp, t.hp + t.maxHp * 0.12 * dt);
+        }
+      }
+    }
+    if (globalHealCD > 0) globalHealCD = Math.max(0, globalHealCD - dt);
+
+    if (state === 'BUILD') {
+      buildTimer -= dt;
+      if (buildTimer <= 0) startNextWave();
+    } else if (state === 'WAVE') {
+      // Spawna monster
+      if (spawnQueue.length) {
+        spawnCD -= dt;
+        if (spawnCD <= 0) {
+          spawnCD = WAVE_BONUS.has(wave) ? 0.34 : 0.52;
+          const d = spawnQueue.shift();
+          const isL = d.side === 'L';
+          const sp = g2w(isL ? SPAWN_L.x : SPAWN_R.x, isL ? SPAWN_L.y : SPAWN_R.y);
+          enemies.push({
+            ...d,
+            x: sp.x, y: sp.y,
+            slowT: 0, slowF: 0, stunT: 0,
+            poisons: [],
+            revived: false, _dead: false,
+            wps: isL ? WAYPOINTS_L : WAYPOINTS_R, wpIdx: 0,
+            path: isL ? pathL : pathR, pIdx: 0
+          });
+        }
+      }
+
+      const cw = g2w(CASTLE.x, CASTLE.y);
+      const towersToDestroy = [];
+
+      // Uppdatera fiender
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        if (e._dead) { enemies.splice(i, 1); continue; }
+
+        const deb = calcEnemyAuraDebuffs(e);
+        e._debuff = deb;
+        const pctEff = e.boss ? 0.5 : 1.0;
+
+        // Blood Mage Siphon Brand burn (1.5% max-HP/s, 50% mot bossar)
+        if (deb.burnPctPerSec > 0) {
+          damageEnemy(e, e.maxHp * deb.burnPctPerSec * pctEff * dt);
+          if (e._dead) { enemies.splice(i, 1); continue; }
+        }
+
+        // Stackande Poison DoT (0.5% max-HP/s per skott i 12s, max 10 stacks, 50% mot bossar)
+        if (e.poisons && e.poisons.length) {
+          let totalPct = 0;
+          for (let pIdx = e.poisons.length - 1; pIdx >= 0; pIdx--) {
+            e.poisons[pIdx].t -= dt;
+            if (e.poisons[pIdx].t <= 0) e.poisons.splice(pIdx, 1);
+            else totalPct += e.poisons[pIdx].pct;
+          }
+          if (totalPct > 0) {
+            damageEnemy(e, e.maxHp * totalPct * pctEff * dt);
+            if (e._dead) { enemies.splice(i, 1); continue; }
+          }
+        }
+
+        // WC3 Creep regen (blockeras av Blood Mage aura)
+        if (e.regen > 0 && !deb.blockRegen && e.hp < e.maxHp) {
+          e.hp = Math.min(e.maxHp, e.hp + e.maxHp * e.regen * dt);
+        }
+
+        // Torn-skadeaura (Våg 14, 24, 34, 44)
+        if (e.hasAura && globalInvulnTimer <= 0) {
+          const eg = w2g(e.x, e.y);
+          const auraDps = 18 + wave * 1.4;
+          for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+              const tk = key(eg.x + dx, eg.y + dy);
+              const tw = towers.get(tk);
+              if (tw) {
+                const eff = getEffectiveTowerStats(tw);
+                const red = (eff.armor * 0.06) / (1 + eff.armor * 0.06);
+                tw.hp -= auraDps * (1 - red) * dt;
+                if (tw.hp <= 0 && !towersToDestroy.includes(tw)) towersToDestroy.push(tw);
+              }
+            }
+          }
+        }
+
+        // Slow & Stun
+        if (e.slowT > 0) e.slowT -= dt; else e.slowF = 0;
+        if (e.stunT > 0) {
+          e.stunT -= dt;
+        } else {
+          const spd = e.speed * (1 - Math.min(0.80, e.slowF)) * deb.speedMult;
+          let tgt = cw;
+          if (e.flying) {
+            if (e.wpIdx < e.wps.length) {
+              tgt = g2w(e.wps[e.wpIdx].x, e.wps[e.wpIdx].y);
+              if (Math.hypot(e.x - tgt.x, e.y - tgt.y) < 12) e.wpIdx++;
+            }
+          } else {
+            if (e.pIdx < e.path.length) {
+              tgt = g2w(e.path[e.pIdx].x, e.path[e.pIdx].y);
+              if (Math.hypot(e.x - tgt.x, e.y - tgt.y) < 10) e.pIdx++;
+            }
+          }
+          const dx = tgt.x - e.x, dy = tgt.y - e.y, dist = Math.hypot(dx, dy);
+          if (dist > 1) { e.x += (dx / dist) * spd * dt; e.y += (dy / dist) * spd * dt; }
+        }
+
+        if (Math.hypot(e.x - cw.x, e.y - cw.y) < TILE * 1.8) {
+          lives -= e.boss ? 3 : 1;
+          enemies.splice(i, 1);
+          if (lives <= 0) {
+            lives = 0; state = 'GAMEOVER';
+            document.getElementById('goTitle').textContent = 'GAME OVER';
+            document.getElementById('goMsg').textContent = `Slottet föll på våg ${wave} av ${maxWaves}.`;
+            gameOverOverlay.classList.remove('hidden');
+          }
+        }
+      }
+
+      for (const tw of towersToDestroy) destroyTower(tw);
+
+      // Torn attackerar
+      for (const t of towers.values()) {
+        if (t.wall || t.base) continue;
+        t.cd -= dt;
+        if (t.cd > 0) continue;
+        const eff = getEffectiveTowerStats(t);
+        const tp = g2w(t.gx, t.gy);
+
+        let best = null, bd = eff.rng;
+        for (const e of enemies) {
+          if (e._dead) continue;
+          if (e.flying && !t.air) continue;
+          if (!isEnemyVisible(e)) continue;
+          if (t.raceType === 'military') {
+            const eg = w2g(e.x, e.y);
+            if (Math.max(Math.abs(eg.x - t.gx), Math.abs(eg.y - t.gy)) <= 1) {
+              best = e; break;
+            }
+          } else {
+            const d = Math.hypot(e.x - tp.x, e.y - tp.y);
+            if (d <= bd) { bd = d; best = e; }
+          }
+        }
+        if (best) {
+          t.cd = 1 / eff.spd;
+          fireTower(t, best, eff);
+        }
+      }
+
+      // Fördröjda Phoenix Pillars (Blood Mage)
+      for (let i = delayedPillars.length - 1; i >= 0; i--) {
+        const pl = delayedPillars[i];
+        pl.t -= dt;
+        if (pl.t <= 0) {
+          const hitList = enemies.filter(e => !e._dead && Math.hypot(e.x - pl.x, e.y - pl.y) <= 72);
+          const mult = hitList.length >= 3 ? 1.40 : 1.0;
+          for (const e of hitList) {
+            damageEnemy(e, calcWC3Damage(pl.dmg * mult, 'Magic', 'Magic', e), pl.tower);
+          }
+          effects.push({ type: 'ring', x: pl.x, y: pl.y, r: 72, color: '#ef4444', t: 0.4, maxT: 0.4 });
+          delayedPillars.splice(i, 1);
+        }
+      }
+
+      // Projektiler
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        if (!enemies.includes(p.target) || p.target._dead) { projectiles.splice(i, 1); continue; }
+        const dx = p.target.x - p.x, dy = p.target.y - p.y, d = Math.hypot(dx, dy);
+        if (d < 13) {
+          resolveProjectileHit(p);
+          projectiles.splice(i, 1);
+        } else {
+          p.x += (dx / d) * 560 * dt;
+          p.y += (dy / d) * 560 * dt;
+        }
+      }
+
+      // Rensa döda fiender
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        if (enemies[i]._dead) enemies.splice(i, 1);
+      }
+
+      // Våg klar?
+      if (!spawnQueue.length && !enemies.length && state === 'WAVE') {
+        lastBonus = Math.round(waveKillGold * 0.15);
+        gold += lastBonus;
+        if (wave >= maxWaves) {
+          state = 'VICTORY';
+          document.getElementById('goTitle').textContent = 'SEGER!';
+          document.getElementById('goMsg').textContent = `Du klarade alla ${maxWaves} vågor!`;
+          gameOverOverlay.classList.remove('hidden');
+        } else if (wave % 3 === 0) {
+          const mgs = ['Fish Hunt', 'Water the Critters', 'Arena Rifle Shootout', 'Magic Tree Bonus'];
+          mgName = mgs[Math.floor(wave / 3) % mgs.length];
+          document.getElementById('mgTitle').textContent = mgName;
+          document.getElementById('mgStatus').textContent = `15% vågbonus: +${lastBonus}g! Klicka på målet för extra guld (+6g/träff, max 60g).`;
+          minigameOverlay.classList.remove('hidden');
+          mgArea.classList.add('hidden');
+          state = 'MG_OFFER';
+        } else {
+          state = 'BUILD';
+          buildTimer = 5.0;
+        }
+      }
+    } else if (state === 'MG_ACTIVE') {
+      mgTimer -= dt;
+      const mgGold = Math.min(60, mgScore * 6);
+      document.getElementById('mgStatus').textContent = `Tid kvar: ${Math.max(0, mgTimer).toFixed(1)}s | Poäng: ${mgScore}/10 (+${mgGold}g)`;
+      if (mgTimer <= 0 || mgScore >= 10) {
+        gold += mgGold;
+        minigameOverlay.classList.add('hidden');
+        mgArea.classList.add('hidden');
+        state = 'BUILD'; buildTimer = 5.0;
+      }
+    }
+
+    // Uppdatera visuella effekter & flytande texter
+    for (let i = effects.length - 1; i >= 0; i--) {
+      effects[i].t -= dt;
+      if (effects[i].t <= 0) effects.splice(i, 1);
+    }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      floatingTexts[i].y -= 28 * dt;
+      floatingTexts[i].t -= dt;
+      if (floatingTexts[i].t <= 0) floatingTexts.splice(i, 1);
+    }
+
+    // Uppdatera HUD
+    lblGold.textContent = `Guld: ${gold}`;
+    lblLives.textContent = `Liv: ${lives}`;
+    lblWave.textContent = `Våg: ${wave} / ${maxWaves}`;
+    lblBaseTier.textContent = baseBuilt ? `Bas: Tier ${baseTier}` : 'Bas: Ej byggd';
+
+    // Visa tydliga våg-taggar för både nuvarande och kommande våg
+    const shownWave = state === 'BUILD' ? wave + 1 : wave;
+    const shownMods = shownWave <= maxWaves ? getWaveModifiers(shownWave) : [];
+    if (shownMods.length) {
+      lblWaveMods.textContent = `${state === 'BUILD' ? 'Nästa ' : ''}Våg ${shownWave}: ${shownMods.join(' • ')}`;
+      lblWaveMods.classList.remove('hidden');
+    } else {
+      lblWaveMods.classList.add('hidden');
+    }
+
+    // Globala knappar
+    btnGlobalStun.disabled = !baseBuilt || globalStunCD > 0;
+    btnGlobalStun.textContent = globalStunCD > 0 ? `1: Stun (${globalStunCD.toFixed(1)}s)` : (stunTargeting ? '1: Välj Monster!' : `1: Stun T${baseTier}`);
+
+    btnGlobalInvuln.disabled = !baseBuilt || globalInvulnCD > 0;
+    btnGlobalInvuln.textContent = globalInvulnTimer > 0 ? `2: OSÅRBAR (${globalInvulnTimer.toFixed(1)}s)` : (globalInvulnCD > 0 ? `2: Osårbar (${globalInvulnCD.toFixed(1)}s)` : `2: Osårbar T${baseTier}`);
+
+    btnGlobalHeal.disabled = !baseBuilt || globalHealCD > 0;
+    btnGlobalHeal.textContent = globalHealTimer > 0 ? `3: HELAD (${globalHealTimer.toFixed(1)}s)` : (globalHealCD > 0 ? `3: Hela (${globalHealCD.toFixed(1)}s)` : `3: Hela T${baseTier}`);
+
+    lblWaveStatus.textContent = state === 'BUILD'
+      ? `Nästa våg (${wave + 1}) om ${Math.max(0, buildTimer).toFixed(1)}s | 15% bonus: +${lastBonus}g`
+      : (state === 'WAVE' ? `Monster kvar: ${enemies.length + spawnQueue.length}` : 'Redo');
+
+    if (selectedTower) {
+      btnUpgradeTower.disabled = gold < (selectedTower.upgCost || 99999);
+    }
+
+    draw();
+    drawMinimap();
+    requestAnimationFrame(loop);
+  }
+
+  // =========================================================================
+  // 14. RENDERING (Karta, Torn, WC3 Creeps, Effekter, Minimap)
+  // =========================================================================
+  function drawCreep(e) {
+    const visible = isEnemyVisible(e);
+    let ey = e.y;
+    const r = e.boss ? 16 : 11;
+    const bob = Math.sin(timeElapsed * 9 + e.x * 0.04) * 1.8;
+
+    ctx.save();
+    if (!visible) ctx.globalAlpha = 0.22;
+
+    if (e.flying) {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath(); ctx.arc(e.x, e.y + 13, r * 0.72, 0, Math.PI * 2); ctx.fill();
+      ey += bob - 11;
+    }
+
+    ctx.translate(e.x, ey);
+
+    // Torn-skadeaura (Våg 14, 24, 34, 44)
+    if (e.hasAura) {
+      const pulse = 38 + Math.sin(timeElapsed * 8) * 5;
+      ctx.strokeStyle = 'rgba(255, 70, 40, 0.55)';
+      ctx.fillStyle = 'rgba(255, 60, 30, 0.12)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, pulse, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    // Revived spök-aura
+    if (e.revived) {
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, r + 5, 0, Math.PI * 2); ctx.stroke();
+    } else if (e.boss || e.regen > 0) {
+      ctx.strokeStyle = e.boss ? 'rgba(255, 80, 50, 0.65)' : 'rgba(80, 230, 100, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, r + 4, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // WC3 Creep-kropp
+    switch (e.skin) {
+      case 'gnoll':
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#5c4028'; ctx.fillRect(-r*0.6, -r*0.9, r*1.2, 5);
+        ctx.strokeStyle = '#d0d5dd'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(6, -6); ctx.lineTo(13, 6); ctx.stroke();
+        break;
+      case 'murloc':
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r - 1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#20635d'; ctx.beginPath(); ctx.moveTo(0, -r - 3); ctx.lineTo(-5, -r + 4); ctx.lineTo(5, -r + 4); ctx.fill();
+        break;
+      case 'troll':
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e63946'; ctx.fillRect(-3, -r - 3, 6, 6);
+        break;
+      case 'golem':
+        ctx.fillStyle = e.color; ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.strokeStyle = '#3b332b'; ctx.lineWidth = 2; ctx.strokeRect(-r, -r, r * 2, r * 2);
+        break;
+      case 'infernal':
+        ctx.fillStyle = '#2b2d30'; ctx.beginPath(); ctx.arc(0, 0, r + 1, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#5cff47'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r - 3, 0, Math.PI * 2); ctx.stroke();
+        break;
+      case 'dragon':
+      case 'wyrm':
+      case 'harpy': {
+        const wing = Math.sin(timeElapsed * 14) * 5;
+        ctx.strokeStyle = e.color; ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-r - 8, -4 + wing); ctx.lineTo(0, 0); ctx.lineTo(r + 8, -4 + wing);
+        ctx.stroke();
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        break;
+      }
+      case 'ogre':
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r + 2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#82a3cf';
+        ctx.beginPath(); ctx.arc(-4, -5, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(4, -5, 4.5, 0, Math.PI * 2); ctx.fill();
+        break;
+      default:
+        ctx.fillStyle = e.color; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        break;
+    }
+
+    // Status-indikatorer (Stun / Poison / Slow)
+    if (e.stunT > 0) {
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -r - 3, 5, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (e.poisons && e.poisons.length > 0) {
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath(); ctx.arc(r - 2, -r + 2, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // HP-mätare
+    const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
+    ctx.fillStyle = '#111'; ctx.fillRect(-13, -r - 9, 26, 4);
+    ctx.fillStyle = e.boss ? '#ff3333' : '#33e633'; ctx.fillRect(-13, -r - 9, 26 * ratio, 4);
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.fillStyle = '#0d1017';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(camZoom, camZoom);
+    ctx.translate(-camX, -camY);
+
+    // Rutnät
+    for (let x = 0; x < GRID_W; x++) {
+      for (let y = 0; y < GRID_H; y++) {
+        const v = grid[x][y];
+        if (v === 0) continue;
+        if (v === 1 || v === 3) ctx.fillStyle = (x + y) % 2 === 0 ? '#343944' : '#2c313b';
+        else if (v === 2) ctx.fillStyle = '#4a4038';
+        else if (v === 4) ctx.fillStyle = y < MID_Y ? '#a83232' : '#d9b336';
+        ctx.fillRect(x * TILE, y * TILE, TILE - 1, TILE - 1);
+      }
+    }
+
+    // Waypoint-linjer
+    [WAYPOINTS_L, WAYPOINTS_R].forEach(wps => {
+      ctx.strokeStyle = 'rgba(40, 230, 100, 0.45)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      wps.forEach((wp, i) => {
+        const p = g2w(wp.x, wp.y);
+        if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+    });
+
+    // Slottet
+    const cw = g2w(CASTLE.x, CASTLE.y);
+    ctx.fillStyle = '#d1ad38';
+    ctx.fillRect(cw.x - TILE * 2.5, cw.y - TILE * 2, TILE * 5, TILE * 4);
+    ctx.fillStyle = '#4b453c';
+    ctx.fillRect(cw.x - TILE * 2, cw.y - TILE * 1.5, TILE * 4, TILE * 3);
+
+    // Hover-ruta
+    if (!stunTargeting && inBounds(hover.x, hover.y) && (grid[hover.x][hover.y] === 1 || grid[hover.x][hover.y] === 2)) {
+      ctx.fillStyle = 'rgba(60, 255, 100, 0.35)';
+      ctx.fillRect(hover.x * TILE, hover.y * TILE, TILE, TILE);
+    }
+
+    // Räckvidd & Aura för markerat torn
+    if (selectedTower && !selectedTower.wall && !selectedTower.base) {
+      const sp = g2w(selectedTower.gx, selectedTower.gy);
+      const eff = getEffectiveTowerStats(selectedTower);
+      ctx.strokeStyle = 'rgba(124, 196, 255, 0.55)';
+      ctx.fillStyle = 'rgba(124, 196, 255, 0.08)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, eff.rng, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      if (selectedTower.auraRadius) {
+        ctx.strokeStyle = 'rgba(255, 209, 102, 0.6)';
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, selectedTower.auraRadius, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Torn
+    for (const t of towers.values()) {
+      const p = g2w(t.gx, t.gy);
+      ctx.fillStyle = t.color;
+      if (t.base) {
+        ctx.fillRect(p.x - 14, p.y - 14, 28, 28);
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(p.x - 10, p.y - 10, 20, 20);
+      } else if (t.wall) {
+        ctx.fillRect(p.x - 11, p.y - 11, 22, 22);
+      } else {
+        ctx.beginPath(); ctx.arc(p.x, p.y, 12, 0, Math.PI * 2); ctx.fill();
+        if (t.level >= 2) {
+          ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(p.x, p.y, 13.5, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+
+      if (selectedTower === t) {
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+        ctx.strokeRect(t.gx * TILE + 1, t.gy * TILE + 1, TILE - 2, TILE - 2);
+      }
+
+      if (globalInvulnTimer > 0) {
+        ctx.fillStyle = 'rgba(70, 220, 255, 0.30)';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 17, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Tornets HP-mätare (visas om skadat)
+      if (t.hp < t.maxHp) {
+        const hr = Math.max(0, t.hp / t.maxHp);
+        ctx.fillStyle = '#111'; ctx.fillRect(p.x - 12, p.y + 11, 24, 3.5);
+        ctx.fillStyle = hr > 0.4 ? '#52b788' : '#ef4444'; ctx.fillRect(p.x - 12, p.y + 11, 24 * hr, 3.5);
+      }
+    }
+
+    // Fördröjda Phoenix Pillars
+    for (const pl of delayedPillars) {
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(pl.x, pl.y, 72 * (1 - pl.t * 0.5), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+
+    // Fiender
+    for (const e of enemies) drawCreep(e);
+
+    // Projektiler
+    for (const p of projectiles) {
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Visuella effekter
+    for (const ef of effects) {
+      const a = Math.max(0, ef.t / ef.maxT);
+      ctx.save();
+      ctx.globalAlpha = a;
+      if (ef.type === 'ring') {
+        ctx.strokeStyle = ef.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(ef.x, ef.y, ef.r * (1.1 - a * 0.25), 0, Math.PI * 2); ctx.stroke();
+      } else if (ef.type === 'lightning') {
+        ctx.strokeStyle = ef.color; ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ef.pts.forEach((pt, idx) => { if (idx === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y); });
+        ctx.stroke();
+      } else if (ef.type === 'slash') {
+        ctx.strokeStyle = ef.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(ef.x - 12, ef.y - 12); ctx.lineTo(ef.x + 12, ef.y + 12); ctx.stroke();
+      } else if (ef.type === 'shockwave') {
+        ctx.strokeStyle = ef.color; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(ef.x1, ef.y1); ctx.lineTo(ef.x2, ef.y2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Flytande skade-/crit-texter
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const ft of floatingTexts) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, ft.t / ft.maxT);
+      ctx.fillStyle = '#000';
+      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function drawMinimap() {
+    const mw = mmCanvas.width, mh = mmCanvas.height;
+    const sx = mw / (GRID_W * TILE), sy = mh / (GRID_H * TILE);
+    mmCtx.fillStyle = '#090c12';
+    mmCtx.fillRect(0, 0, mw, mh);
+
+    for (let x = 0; x < GRID_W; x++) {
+      for (let y = 0; y < GRID_H; y++) {
+        const v = grid[x][y];
+        if (v === 0) continue;
+        mmCtx.fillStyle = v === 2 ? '#594b3e' : (v === 4 ? '#d9b336' : '#323846');
+        mmCtx.fillRect(x * TILE * sx, y * TILE * sy, Math.max(1, TILE * sx), Math.max(1, TILE * sy));
+      }
+    }
+    for (const t of towers.values()) {
+      mmCtx.fillStyle = t.base ? '#ffd166' : (t.level >= 2 ? '#52b788' : '#7cc4ff');
+      mmCtx.fillRect(t.gx * TILE * sx, t.gy * TILE * sy, 3, 3);
+    }
+    for (const e of enemies) {
+      if (!isEnemyVisible(e)) continue;
+      mmCtx.fillStyle = e.boss ? '#ff2222' : '#ff6b6b';
+      mmCtx.fillRect(e.x * sx - 1, e.y * sy - 1, e.boss ? 4 : 2.5, e.boss ? 4 : 2.5);
+    }
+    const vw = (canvas.width / camZoom) * sx;
+    const vh = (canvas.height / camZoom) * sy;
+    const vx = camX * sx - vw / 2;
+    const vy = camY * sy - vh / 2;
+    mmCtx.strokeStyle = '#ffd166';
+    mmCtx.lineWidth = 1.5;
+    mmCtx.strokeRect(vx, vy, vw, vh);
+  }
+
+  initMap();
+  renderBuildButtons();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
